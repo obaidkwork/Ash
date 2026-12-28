@@ -6,6 +6,7 @@ using Ash;
 int count=0;
 void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);Console.WriteLine("PASS "+test);count++;}
 UninstallWorkerTests.Run(Check);
+BackgroundMemoryBudgetTests.Run(Check);
 Check(Address.Interpret("example.org")=="https://example.org/","bare domain");
 Check(Address.Interpret("https://example.org/a?q=abc")=="https://example.org/a?q=abc","HTTPS URL");
 Check(Address.Interpret("http://localhost:8000/")=="http://localhost:8000/","local web URL");
@@ -87,6 +88,7 @@ Check(AppearanceCatalog.NormalizeColor("#D495A0",false)=="#d495a0"&&AppearanceCa
 Check(AppearanceCatalog.NormalizeColor("bad",false)==""&&AppearanceCatalog.NormalizeIcon("bad",false)=="dot","invalid group appearance safely reset");
 Check(MenuPointerGeometry.TipX(110,224)==110&&MenuPointerGeometry.TipX(-10,224)==18&&MenuPointerGeometry.TipX(250,224)==206,"pointer tracks anchor and avoids rounded corners");
 Check(MenuPointerGeometry.IsAbove(160,100)&&!MenuPointerGeometry.IsAbove(-10,100),"pointer flips when popup moves around target");
+TabPreviewPlacementChecks.Run(Check);
 int moveAttempts=0, waits=0;
 InstallMoveRetry.Run(()=>{moveAttempts++;if(moveAttempts<4)throw new IOException("sharing violation",unchecked((int)0x80070020));},()=>true,_=>waits++,maxAttempts:5,delay:()=>{});
 Check(moveAttempts==4&&waits==3,"retry temporary Windows sharing violations");
@@ -229,6 +231,7 @@ Check(SiteIconDiscovery.Candidates("<head><base href='/assets/'><link rel='icon'
 Check(SiteIconDiscovery.Candidates("<head><!-- <link rel='icon' href='/comment.ico'> --><script>let s='<link rel=icon href=/script.ico>';</script><link rel=icon href=/real.ico></head>",baseSite,true).Single().AbsolutePath=="/real.ico","ignore script/comment masquerading as icon");
 Check(!SiteIconDiscovery.Candidates("<link rel=icon href='file:///secrets'><link rel=icon href='https://user:pass@example.test/a.ico'><link rel=icon type='image/svg+xml' href='/vector.svg'>",baseSite,false).Any(),"unsafe scheme, credentials and unsupported SVG rejected by anonymous fetcher");
 Check(SiteIconDiscovery.Candidates("<link rel=icon href=/a.ico><link rel='shortcut icon' href=/a.ico>",baseSite,true).Count==1,"duplicate icon candidates coalesced");
+FaviconQualityChecks.Run(Check);
 // Compact UI refinements: natural menu height and subtle default new-tab tint.
 Check(MenuPointerGeometry.FitHeight(806,18)==782,"normal-height anchored menu is no longer capped at 440");
 Check(MenuPointerGeometry.FitHeight(360,18)==336,"short viewport caps menu so responsive scrolling can engage");
@@ -279,16 +282,16 @@ var downloadRoundTrip=JsonSerializer.Deserialize<BrowserState>(JsonSerializer.Se
 Check(downloadRoundTrip.DownloadHistory.Count==8&&downloadRoundTrip.DownloadHistory.Any(d=>d.SpaceId==secretSpace.Id&&d.Phase==DownloadPhase.Interrupted),"download history persists and stale native operations are not shown as running");
 ExtensionManifestChecks.Run(Check);
 var setupFlow=new SetupFlow(false);
-Check(setupFlow.Stage==SetupStage.Ready&&setupFlow.PrimaryLabel=="Install"&&setupFlow.ShowCancel&&!setupFlow.ShowOpenAsh,"setup starts ready and does not install on load");
-Check(!setupFlow.ShouldOpenAsh(true)&&setupFlow.TryBegin()&&setupFlow.Busy&&!setupFlow.ShowCancel&&!setupFlow.TryBegin(),"explicit Install begins once; no launch while busy");
+Check(setupFlow.Stage==SetupStage.Ready&&setupFlow.PrimaryLabel=="Install"&&setupFlow.CanClose&&!setupFlow.ShowOpenAsh,"setup starts ready, X can close, no automatic installation");
+Check(!setupFlow.ShouldOpenAsh(true)&&setupFlow.TryBegin()&&setupFlow.Busy&&!setupFlow.CanClose&&!setupFlow.TryBegin(),"explicit Install begins once; X disabled and no launch while busy");
 setupFlow.Finish(false);
-Check(setupFlow.PrimaryLabel=="Retry"&&setupFlow.ShowCancel&&!setupFlow.ShouldOpenAsh(true),"failure offers retry without open checkbox");
+Check(setupFlow.PrimaryLabel=="Retry"&&setupFlow.CanClose&&!setupFlow.ShouldOpenAsh(true),"failure offers retry or X without open checkbox");
 Check(setupFlow.TryBegin(),"explicit retry re-enters installation");setupFlow.Finish(true);
-Check(setupFlow.PrimaryLabel=="Done"&&setupFlow.ShowOpenAsh&&!setupFlow.ShowCancel&&!setupFlow.TryBegin(),"successful install offers Done and Open Ash only");
+Check(setupFlow.PrimaryLabel=="Done"&&setupFlow.ShowOpenAsh&&setupFlow.CanClose&&!setupFlow.TryBegin(),"successful install offers Done, Open Ash and X");
 Check(!setupFlow.ShouldOpenAsh(false)&&setupFlow.ShouldOpenAsh(true),"Done honors checkbox selection");
 var uninstallFlow=new SetupFlow(true);
-Check(uninstallFlow.PrimaryLabel=="Uninstall"&&uninstallFlow.TryBegin(),"uninstaller still waits for explicit action");uninstallFlow.Finish(true);
-Check(uninstallFlow.PrimaryLabel=="Done"&&!uninstallFlow.ShowOpenAsh&&!uninstallFlow.ShouldOpenAsh(true),"uninstaller never launches Ash");
+Check(uninstallFlow.PrimaryLabel=="Uninstall"&&uninstallFlow.CanClose&&uninstallFlow.TryBegin()&&!uninstallFlow.CanClose,"uninstaller still waits for explicit action");uninstallFlow.Finish(true);
+Check(uninstallFlow.PrimaryLabel=="Done"&&uninstallFlow.CanClose&&!uninstallFlow.ShowOpenAsh&&!uninstallFlow.ShouldOpenAsh(true),"uninstaller never launches Ash");
 Check(PinnedTabLayout.Normalize(2,1)==(2,1)&&PinnedTabLayout.Normalize(3,2)==(3,2),"horizontal bento sizes accepted");
 var horizontalPins=new[]{new BrowserTab{Pinned=true,PinWidth=3,PinHeight=2},new BrowserTab{Pinned=true,PinWidth=2,PinHeight=1},new BrowserTab{Pinned=true,PinWidth=1,PinHeight=2}};
 var horizontalPacked=PinnedTabLayout.Pack(horizontalPins);
@@ -327,7 +330,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,13),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,14),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

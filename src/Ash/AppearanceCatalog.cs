@@ -36,3 +36,63 @@ public static class MenuPointerGeometry
                  : FitHeight(availableBelow,gap)<72&&availableAbove>availableBelow;
     public static bool IsAbove(double anchorY,double menuHeight)=>anchorY>=menuHeight/2;
 }
+
+// Tab preview geometry is expressed entirely in device-independent window
+// coordinates, so no placement decision depends on a monitor edge or DPI.
+public readonly record struct PreviewRect(double X,double Y,double Width,double Height)
+{
+    public double Right=>X+Width;
+    public double Bottom=>Y+Height;
+    public double CenterX=>X+Width/2;
+    public double CenterY=>Y+Height/2;
+}
+public enum PreviewNotchEdge { Left,Right,Top,Bottom }
+public readonly record struct TabPreviewPosition(PreviewRect Panel,PreviewNotchEdge Notch,double TipAlong,double BaseAlong)
+{
+    public const double NotchLength=8,NotchHalfWidth=8;
+}
+public static class TabPreviewPlacement
+{
+    const double Margin=8,Gap=10,PanelWidth=284,PanelHeight=210,MinimumWidth=160,MinimumHeight=112,CornerClearance=20;
+
+    public static TabPreviewPosition? Fit(double windowWidth,double windowHeight,PreviewRect anchor)
+    {
+        if(new[]{windowWidth,windowHeight,anchor.X,anchor.Y,anchor.Width,anchor.Height}.Any(n=>!double.IsFinite(n))
+            ||windowWidth<MinimumWidth+2*Margin||windowHeight<MinimumHeight+2*Margin||anchor.Width<=0||anchor.Height<=0)return null;
+        double ax=Math.Max(0,anchor.X),ay=Math.Max(0,anchor.Y),ar=Math.Min(windowWidth,anchor.Right),ab=Math.Min(windowHeight,anchor.Bottom);
+        if(ar<=ax||ab<=ay)return null;
+        anchor=new(ax,ay,ar-ax,ab-ay);
+        double w=Math.Min(PanelWidth,windowWidth-2*Margin),h=Math.Min(PanelHeight,windowHeight-2*Margin);
+        double rightStart=anchor.Right+Gap,leftEnd=anchor.X-Gap;
+        double rightRoom=windowWidth-Margin-rightStart,leftRoom=leftEnd-Margin;
+        double bottomStart=anchor.Bottom+Gap,topEnd=anchor.Y-Gap;
+        double bottomRoom=windowHeight-Margin-bottomStart,topRoom=topEnd-Margin;
+        bool right=rightRoom>=w;
+        bool left=!right&&leftRoom>=w;
+
+        // Prefer the full-size card beside the exact tab; on a narrow
+        // window shrink it to the available side before using vertical space.
+        if(!right&&!left&&Math.Max(rightRoom,leftRoom)>=MinimumWidth)
+        {
+            right=rightRoom>=leftRoom;left=!right;
+            w=Math.Min(w,right?rightRoom:leftRoom);
+        }
+        if(right||left)
+        {
+            double x=right?rightStart:leftEnd-w;
+            double y=Math.Clamp(anchor.CenterY-h/2,Margin,windowHeight-Margin-h);
+            double tip=anchor.CenterY;
+            double basis=Math.Clamp(tip,y+CornerClearance,y+h-CornerClearance);
+            return new(new(x,y,w,h),right?PreviewNotchEdge.Left:PreviewNotchEdge.Right,tip,basis);
+        }
+
+        if(Math.Max(bottomRoom,topRoom)<MinimumHeight)return null;
+        bool below=bottomRoom>=h||topRoom<h&&bottomRoom>=topRoom;
+        h=Math.Min(h,below?bottomRoom:topRoom);
+        double px=Math.Clamp(anchor.CenterX-w/2,Margin,windowWidth-Margin-w);
+        double py=below?bottomStart:topEnd-h;
+        double center=anchor.CenterX;
+        return new(new(px,py,w,h),below?PreviewNotchEdge.Top:PreviewNotchEdge.Bottom,center,
+            Math.Clamp(center,px+CornerClearance,px+w-CornerClearance));
+    }
+}

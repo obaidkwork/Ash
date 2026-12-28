@@ -63,6 +63,9 @@ internal sealed class FrostedBackdrop:Canvas
     void LayoutChanged(object? sender,EventArgs e){if(enabled&&Visibility==Visibility.Visible)Position();}
     public void SetEnabled(bool value)
     {
+        // Visibility and layout changes already have their own subscriptions.
+        // RefreshChrome may set the same value repeatedly on busy pages.
+        if(enabled==value)return;
         enabled=value;
         Synchronize();
     }

@@ -15,7 +15,7 @@ public sealed class SetupFlow(bool removing)
         _=>""
     };
     public bool ShowOpenAsh=>!removing&&Stage==SetupStage.Complete;
-    public bool ShowCancel=>Stage is SetupStage.Ready or SetupStage.Failed;
+    public bool CanClose=>!Busy;
     public bool TryBegin()
     {
         if(Stage is not (SetupStage.Ready or SetupStage.Failed))return false;

@@ -7,6 +7,50 @@ namespace Ash;
 // and discovered URLs are subsequently validated by the favicon transport.
 public static class SiteIconDiscovery
 {
+    // 64 source pixels cover even the larger sidebar tiles on a scaled display.
+    // Never replace a genuinely different live favicon just to get more pixels.
+    public const int SharpPixels=64;
+    public static bool NeedsSharper(int width,int height)=>Math.Min(width,height)<SharpPixels;
+    public static bool IsSharper(int width,int height,int oldWidth,int oldHeight)=>
+        Math.Min(width,height)>Math.Min(oldWidth,oldHeight)&&Math.Max(width,height)>=Math.Max(oldWidth,oldHeight);
+    public static bool SameArtwork(ReadOnlySpan<byte> first,int firstWidth,int firstHeight,ReadOnlySpan<byte> second,int secondWidth,int secondHeight)
+    {
+        if(firstWidth<1||firstHeight<1||firstWidth>128||firstHeight>128||secondWidth<1||secondHeight<1||secondWidth>128||secondHeight>128
+            ||first.Length!=firstWidth*firstHeight*4||second.Length!=secondWidth*secondHeight*4)return false;
+        double firstAspect=(double)firstWidth/firstHeight,secondAspect=(double)secondWidth/secondHeight;
+        if(Math.Max(firstAspect,secondAspect)/Math.Min(firstAspect,secondAspect)>1.18)return false;
+        var a=Signature(first,firstWidth,firstHeight);
+        var b=Signature(second,secondWidth,secondHeight);
+        // Compare premultiplied color and alpha, normalized by the visible union
+        // rather than rewarding large empty transparent regions.
+        double distance=0,visible=0;
+        for(int i=0;i<a.Length;i+=4)
+        {
+            visible+=Math.Max(a[i+3],b[i+3])*4;
+            for(int c=0;c<4;c++)distance+=Math.Abs(a[i+c]-b[i+c]);
+        }
+        return visible>0&&distance/visible<=.13;
+    }
+    static double[] Signature(ReadOnlySpan<byte> image,int width,int height)
+    {
+        const int cells=8;
+        var signature=new double[cells*cells*4];
+        for(int y=0;y<cells;y++)for(int x=0;x<cells;x++)
+        {
+            int left=x*width/cells,top=y*height/cells;
+            int right=Math.Max(left+1,(x+1)*width/cells),bottom=Math.Max(top+1,(y+1)*height/cells);
+            int i=(y*cells+x)*4;
+            double count=(right-left)*(bottom-top);
+            for(int py=top;py<bottom;py++)for(int px=left;px<right;px++)
+            {
+                int p=(py*width+px)*4;
+                double alpha=image[p+3]/255d;
+                for(int c=0;c<3;c++)signature[i+c]+=image[p+c]*alpha/count;
+                signature[i+3]+=image[p+3]/count;
+            }
+        }
+        return signature;
+    }
     static readonly TimeSpan Timeout=TimeSpan.FromMilliseconds(150);
     static readonly Regex Tags=new(@"<(?<name>base|link)\b(?<attrs>(?:[^>""']|""[^""]*""|'[^']*')*)>",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,Timeout);
     static readonly Regex Attributes=new(@"(?<name>[A-Za-z_:][\w:.-]*)(?:\s*=\s*(?:""(?<quoted>[^""]*)""|'(?<quoted>[^']*)'|(?<unquoted>[^\s>]+)))?",RegexOptions.CultureInvariant,Timeout);

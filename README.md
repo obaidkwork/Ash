@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.14
+# Ash — developer preview 0.1.15
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -14,13 +14,21 @@ These are approved design concepts, not screenshots of a tested Windows build.
 
 ## Try the Windows preview
 
-1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt, then click **Install** (or Cancel without changing files). The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut. On success, leave **Open Ash** checked and click **Done** to launch through the normal Windows desktop, or uncheck it to finish without launching.
+1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt, then click **Install** (or use the top-right × to close without changing files). The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut. On success, leave **Open Ash** checked and click **Done** to launch through the normal Windows desktop, or uncheck it to finish without launching.
 2. Open Ash from Start if you did not launch it from setup. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
 3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.15
+
+- Simplified installer and uninstaller: centered Install/Uninstall, Retry, or Done button. The top-right close icon (or Escape) closes the ready, failed, or completed wizard. Closing remains disabled during an active transaction, and the success page keeps the Open Ash checkbox.
+- Tab previews now render within a clipped window overlay. They anchor their pointer to the hovered row or pinned tile, reposition near the edges, and shrink when space is tight.
+- Sidebar favicons use pixel-aligned rendering and can upgrade low-resolution site artwork to matching higher-resolution variants. The real icon and theme-specific caching remain intact.
+- Ash reduces background overhead by asking WebView2 to use a lower memory target for eligible idle background tabs, reusing vector geometry, and avoiding rebuilding hidden sidebar rows. Active pages, media and downloads are not intentionally suspended or reloaded, and the memory saving is best-effort.
+- 241 automated checks passed and Windows x64 cross-build succeeded. Native Windows UI and resource measurements remain pending.
 
 ## What’s new in 0.1.14
 

@@ -225,7 +225,7 @@ public static class SetupApp
 
 internal sealed class SetupWindow:Window
 {
-    readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),cancel=new();
+    readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),close=new();
     readonly CheckBox openAsh=new(){Content="Open Ash",IsChecked=true,Visibility=Visibility.Collapsed,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12),Cursor=System.Windows.Input.Cursors.Hand};
     readonly SetupFlow flow;readonly string installDirectory;readonly Action launch;
     readonly bool removing;readonly Action<IProgress<(double Value,string Text)>> operation;
@@ -248,7 +248,7 @@ internal sealed class SetupWindow:Window
         openAsh.Foreground=Foreground;openAsh.FocusVisualStyle=null;StyleCheckBox(openAsh);footer.Children.Add(openAsh);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
         footer.Children.Add(buttons);
-        StyleButton(primary);StyleButton(cancel);primary.Background=B("#393646");primary.Margin=new Thickness(0,0,8,0);buttons.Children.Add(primary);buttons.Children.Add(cancel);
+        StyleButton(primary);primary.Background=B("#393646");buttons.Children.Add(primary);
         primary.Click+=(_,_)=>{
             if(flow.Stage==SetupStage.Complete)
             {
@@ -261,11 +261,14 @@ internal sealed class SetupWindow:Window
             }
             else Begin();
         };
-        cancel.Click+=(_,_)=>Close();
-        var close=new Button{Content="×",Width=30,Height=30,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,6,0)};StyleButton(close);close.Width=30;close.Height=30;close.Background=Brushes.Transparent;close.Click+=(_,_)=>{if(!flow.Busy)Close();};root.Children.Add(close);
+        StyleButton(close);close.Content="×";close.Width=30;close.Height=30;
+        close.HorizontalAlignment=HorizontalAlignment.Right;close.VerticalAlignment=VerticalAlignment.Top;close.Margin=new Thickness(0,4,6,0);
+        close.Background=Brushes.Transparent;close.ToolTip="Close";System.Windows.Automation.AutomationProperties.SetName(close,"Close setup");
+        close.Click+=(_,_)=>{if(flow.CanClose)Close();};root.Children.Add(close);
+        PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape&&flow.CanClose){e.Handled=true;Close();}};
         central.MouseLeftButtonDown+=(_,e)=>{try{DragMove();}catch(InvalidOperationException){}};
         track.Background=B("#393b43");fill.Background=B("#b0a0ff");fill.HorizontalAlignment=HorizontalAlignment.Left;fill.Width=0;track.Child=fill;Grid.SetRow(track,2);root.Children.Add(track);
-        Closing+=(_,e)=>{if(flow.Busy)e.Cancel=true;};
+        Closing+=(_,e)=>{if(!flow.CanClose)e.Cancel=true;};
         RefreshActions();
     }
     static void StyleButton(Button b)
@@ -286,9 +289,8 @@ internal sealed class SetupWindow:Window
     void RefreshActions()
     {
         primary.Content=flow.PrimaryLabel;primary.Visibility=flow.Busy?Visibility.Collapsed:Visibility.Visible;
-        cancel.Content=flow.Stage==SetupStage.Ready?"Cancel":"Close";cancel.Visibility=flow.ShowCancel?Visibility.Visible:Visibility.Collapsed;
+        close.IsEnabled=flow.CanClose;close.Opacity=flow.CanClose?1:.38;
         openAsh.Visibility=flow.ShowOpenAsh?Visibility.Visible:Visibility.Collapsed;
-        primary.Margin=flow.ShowCancel?new Thickness(0,0,8,0):new Thickness(0);
     }
     async void Begin()
     {

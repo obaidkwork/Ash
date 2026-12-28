@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -24,7 +25,7 @@ internal sealed class SiteIcons
     // Raised for the changed canonical origin and only for the receiver's current theme.
     public event Action<string>? Changed;
     readonly record struct Key(string Origin,string Theme);
-    sealed record Entry(BitmapSource Image,string Fingerprint,DateTime Stamp,long Revision);
+    sealed record Entry(BitmapSource Image,string Fingerprint,DateTime Stamp,long Revision,string? RuntimeFingerprint=null);
     sealed class Cache
     {
         public readonly Dictionary<Key,Entry> Memory=new();
@@ -58,26 +59,34 @@ internal sealed class SiteIcons
     public static bool SameOrigin(string a,string b)=>Origin(a) is string first&&Origin(b)==first;
     // Preserve a real site's artwork. A low-contrast transparent mark can be put on a
     // small contrasting neutral plate by the caller rather than recoloring its logo.
+    sealed record ContrastVerdict(bool Light,bool Dark);
+    static readonly ConditionalWeakTable<BitmapSource,ContrastVerdict> ContrastCache=new();
+    static readonly double[] LinearValues=Enumerable.Range(0,256).Select(c=>{var v=c/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}).ToArray();
     public bool NeedsContrastPlate(ImageSource image)
     {
         if(image is not BitmapSource bitmap||bitmap.PixelWidth<=0||bitmap.PixelHeight<=0||bitmap.PixelWidth>128||bitmap.PixelHeight>128)return false;
+        var verdict=ContrastCache.GetValue(bitmap,ComputeContrast);
+        return theme=="Light"?verdict.Light:verdict.Dark;
+    }
+    static ContrastVerdict ComputeContrast(BitmapSource bitmap)
+    {
         try
         {
             var bgra=bitmap.Format==PixelFormats.Bgra32?bitmap:new FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);
             int stride=bgra.PixelWidth*4;var bytes=new byte[stride*bgra.PixelHeight];bgra.CopyPixels(bytes,stride,0);
-            double Linear(byte c){var v=c/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}
-            double background=Linear(theme=="Light"?(byte)245:(byte)32);
-            double visible=0,low=0;
+            double light=LinearValues[245],dark=LinearValues[32],visible=0,lowLight=0,lowDark=0;
             for(int i=0;i<bytes.Length;i+=4)
             {
                 if(bytes[i+3]<80)continue;
                 double weight=bytes[i+3]/255d;
-                double foreground=.2126*Linear(bytes[i+2])+.7152*Linear(bytes[i+1])+.0722*Linear(bytes[i]);
-                double contrast=(Math.Max(foreground,background)+.05)/(Math.Min(foreground,background)+.05);
-                visible+=weight;if(contrast<2.2)low+=weight;
+                double foreground=.2126*LinearValues[bytes[i+2]]+.7152*LinearValues[bytes[i+1]]+.0722*LinearValues[bytes[i]];
+                double Contrast(double background)=>(Math.Max(foreground,background)+.05)/(Math.Min(foreground,background)+.05);
+                visible+=weight;
+                if(Contrast(light)<2.2)lowLight+=weight;
+                if(Contrast(dark)<2.2)lowDark+=weight;
             }
-            return visible>0&&low/visible>.72;
-        }catch{return false;}
+            return new(visible>0&&lowLight/visible>.72,visible>0&&lowDark/visible>.72);
+        }catch{return new(false,false);}
     }
     public Brush ContrastPlate=>theme=="Light"?Brushes.DarkSlateGray:Brushes.WhiteSmoke;
     Key? KeyFor(string url,string? forTheme=null)=>Origin(url) is string origin?new Key(origin,NormalizeTheme(forTheme??theme)):null;
@@ -109,7 +118,7 @@ internal sealed class SiteIcons
         var frame=decoder.Frames.Where(f=>f.PixelWidth>0&&f.PixelHeight>0&&f.PixelWidth<=1024&&f.PixelHeight<=1024)
             .OrderBy(f=>Math.Abs(Math.Min(f.PixelWidth,f.PixelHeight)-64)+(Math.Min(f.PixelWidth,f.PixelHeight)<24?96:0)).FirstOrDefault();
         if(frame==null)throw new IOException("Invalid favicon dimensions.");
-        var factor=Math.Min(1,96d/Math.Max(frame.PixelWidth,frame.PixelHeight));
+        var factor=Math.Min(1,128d/Math.Max(frame.PixelWidth,frame.PixelHeight));
         BitmapSource bitmap=factor<1?new TransformedBitmap(frame,new ScaleTransform(factor,factor)):frame;
         var bgra=new FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);
         int stride=bgra.PixelWidth*4;var bytes=new byte[stride*bgra.PixelHeight];bgra.CopyPixels(bytes,stride,0);
@@ -120,18 +129,43 @@ internal sealed class SiteIcons
     {
         if(expectedTheme!=null&&NormalizeTheme(expectedTheme)!=theme)return null;
         if(KeyFor(url) is not Key key)return null;
-        try{var bitmap=Decode(stream,out var fingerprint);return Save(key,bitmap,fingerprint);}
+        try{var bitmap=Decode(stream,out var fingerprint);return Save(key,bitmap,fingerprint,true);}
         catch{return Find(key)?.Image;}
     }
-    ImageSource Save(Key key,BitmapSource bitmap,string fingerprint)
+    public static bool NeedsSharper(ImageSource? image)=>image is BitmapSource bitmap&&SiteIconDiscovery.NeedsSharper(bitmap.PixelWidth,bitmap.PixelHeight);
+    static bool IsSharper(BitmapSource candidate,BitmapSource previous)=>
+        SiteIconDiscovery.IsSharper(candidate.PixelWidth,candidate.PixelHeight,previous.PixelWidth,previous.PixelHeight);
+    static bool SameArtwork(BitmapSource a,BitmapSource b)
     {
-        var previous=Find(key);bool different=previous?.Fingerprint!=fingerprint;
-        // Fresh runtime observations invalidate a pending network result even if its pixels
-        // are identical. Notifications only happen when the visible pixels changed.
+        byte[] Pixels(BitmapSource bitmap)
+        {
+            var bgra=bitmap.Format==PixelFormats.Bgra32?bitmap:new FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);
+            int stride=bgra.PixelWidth*4;var pixels=new byte[stride*bgra.PixelHeight];bgra.CopyPixels(pixels,stride,0);return pixels;
+        }
+        return SiteIconDiscovery.SameArtwork(Pixels(a),a.PixelWidth,a.PixelHeight,Pixels(b),b.PixelWidth,b.PixelHeight);
+    }
+    ImageSource Save(Key key,BitmapSource bitmap,string fingerprint,bool runtime=false)
+    {
+        var previous=Find(key);
+        // The runtime often returns a 16px favicon even when the same site's
+        // declared artwork is available at 32/64/128px. Keep the sharper match.
+        // A different live favicon, however, always supersedes older artwork.
+        var keepSharper=previous!=null&&IsSharper(previous.Image,bitmap)
+            &&(previous.RuntimeFingerprint==fingerprint||SameArtwork(previous.Image,bitmap));
+        var keptFingerprint=keepSharper?previous!.Fingerprint:fingerprint;
+        bool different=previous?.Fingerprint!=keptFingerprint;
+        // Reuse the frozen object itself when its pixels are unchanged; all
+        // sidebar instances then reuse the same cached contrast verdict.
         var kept=different?bitmap:previous!.Image;
-        cache.Memory[key]=new(kept,fingerprint,DateTime.UtcNow,++cache.Revision);
-        cache.Failed.Remove(key);
-        if(persistent)
+        string? observed=runtime?fingerprint:previous?.RuntimeFingerprint;
+        if(!runtime&&different&&observed!=null&&!SameArtwork(previous!.Image,bitmap))observed=null;
+        // Matching repeated runtime reports do not cancel an in-flight resolution
+        // upgrade; genuinely changed pixels invalidate that result by revision.
+        cache.Memory[key]=new(kept,keptFingerprint,DateTime.UtcNow,different?++cache.Revision:previous!.Revision,observed);
+        if(different)cache.Failed.Remove(key);
+        // A repeated runtime observation updates memory, not the filesystem.
+        // Renew the disk timestamp on an actual discovery refresh or new pixels.
+        if(persistent&&(different||!runtime))
         {
             try
             {
@@ -160,15 +194,17 @@ internal sealed class SiteIcons
         var existing=Find(key);
         if(!persistent)return Task.FromResult<ImageSource?>(existing?.Image);
         if(cache.Pending.TryGetValue(key,out var pending))return pending;
-        if(!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor)return Task.FromResult<ImageSource?>(existing.Image);
-        if(!refresh&&cache.Failed.TryGetValue(key,out var failed)&&DateTime.UtcNow-failed<RetryAfter)return Task.FromResult<ImageSource?>(existing?.Image);
+        bool qualityOnly=!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor&&NeedsSharper(existing.Image);
+        if(!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor&&!qualityOnly)return Task.FromResult<ImageSource?>(existing.Image);
+        if(!refresh&&cache.Failed.TryGetValue(key,out var failed)&&DateTime.UtcNow-failed<(qualityOnly?FreshFor:RetryAfter))return Task.FromResult<ImageSource?>(existing?.Image);
         var completion=new TaskCompletionSource<ImageSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
         cache.Pending[key]=completion.Task;
-        _=FetchCore(key,existing?.Revision,completion);
+        _=FetchCore(key,existing,qualityOnly,completion);
         return completion.Task;
     }
-    async Task FetchCore(Key key,long? expectedRevision,TaskCompletionSource<ImageSource?> completion)
+    async Task FetchCore(Key key,Entry? existing,bool qualityOnly,TaskCompletionSource<ImageSource?> completion)
     {
+        long? expectedRevision=existing?.Revision;
         try
         {
             using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -186,6 +222,8 @@ internal sealed class SiteIcons
                 if(document is not null)candidates.Add(new Uri(document.Value.Final.GetLeftPart(UriPartial.Authority)+"/favicon.ico"));
             }catch{ /* The site may block anonymous HTML; still try its own favicon endpoint. */ }
             candidates.Add(new Uri(origin,"/favicon.ico"));
+            BitmapSource? best=qualityOnly?existing?.Image:null;
+            string? bestFingerprint=qualityOnly?existing?.Fingerprint:null;
             foreach(var candidate in candidates.Distinct().Take(8))
             {
                 if(limit.IsCancellationRequested)break;
@@ -198,13 +236,19 @@ internal sealed class SiteIcons
                     if(result is null)continue;
                     using var stream=new MemoryStream(result.Value.Body,false);
                     var bitmap=Decode(stream,out var fingerprint);
-                    if(Find(key)?.Revision==expectedRevision)Save(key,bitmap,fingerprint);
-                    return;
+                    if(Find(key)?.Revision!=expectedRevision)break;
+                    if(best!=null&&(!IsSharper(bitmap,best)||!SameArtwork(bitmap,best)))continue;
+                    best=bitmap;bestFingerprint=fingerprint;
+                    if(!NeedsSharper(bitmap))break;
                 }catch{ /* Try the next valid declared image or /favicon.ico. */ }
             }
-            if(Find(key)?.Revision==expectedRevision)cache.Failed[key]=DateTime.UtcNow;
+            if(Find(key)?.Revision==expectedRevision)
+            {
+                if(best!=null&&bestFingerprint!=null&&(!qualityOnly||bestFingerprint!=existing?.Fingerprint))Save(key,best,bestFingerprint);
+                if(best==null||NeedsSharper(best))cache.Failed[key]=DateTime.UtcNow;
+            }
         }
-        catch{cache.Failed[key]=DateTime.UtcNow;}
+        catch{if(Find(key)?.Revision==expectedRevision)cache.Failed[key]=DateTime.UtcNow;}
         finally
         {
             // Remove before completion; retries can be coalesced again after a transient error.

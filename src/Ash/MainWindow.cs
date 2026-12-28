@@ -170,9 +170,10 @@ public sealed partial class MainWindow : Window
     }
     static bool AncestorButton(DependencyObject d){while(d!=null){if(d is ButtonBase)return true;d=d is Visual or System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(d):LogicalTreeHelper.GetParent(d);}return false;}
     static TextBlock Label(string s,double size,Brush color,FontWeight weight,bool centered=false)=>new(){Text=s,FontSize=size,Foreground=color,FontWeight=weight,TextAlignment=centered?TextAlignment.Center:TextAlignment.Left,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
-    static FrameworkElement Glyph(string name,Brush color,double size=17)
+    static readonly Dictionary<string,Geometry> glyphGeometry=new(StringComparer.Ordinal);
+    static Geometry GlyphGeometry(string name)
     {
-        var canvas=new Canvas{Width=24,Height=24};
+        if(glyphGeometry.TryGetValue(name,out var saved))return saved;
         var geometry=new GeometryGroup();
         void Round(double x,double y,double w,double h,double r)=>geometry.Children.Add(new RectangleGeometry(new Rect(x,y,w,h),r,r));
         void PathData(string d)=>geometry.Children.Add(Geometry.Parse(d));
@@ -188,7 +189,12 @@ public sealed partial class MainWindow : Window
             case "menu": foreach(var x in new[]{5,12,19})geometry.Children.Add(new EllipseGeometry(new Point(x,12),1.2,1.2));break;
             default: PathData(Symbols[name]);break;
         }
-        canvas.Children.Add(new ShapePath{Data=geometry,Stroke=color,StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Fill=name=="play"?color:Brushes.Transparent,Stretch=Stretch.None});
+        geometry.Freeze();glyphGeometry[name]=geometry;return geometry;
+    }
+    static FrameworkElement Glyph(string name,Brush color,double size=17)
+    {
+        var canvas=new Canvas{Width=24,Height=24};
+        canvas.Children.Add(new ShapePath{Data=GlyphGeometry(name),Stroke=color,StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Fill=name=="play"?color:Brushes.Transparent,Stretch=Stretch.None});
         return new Viewbox{Width=size,Height=size,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Child=canvas};
     }
     IntPtr WindowMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam,ref bool handled)
@@ -200,12 +206,24 @@ public sealed partial class MainWindow : Window
     static Button IconButton(string name,string help,Action action,double width=32,double height=32){var b=new Button{Content=Glyph(name,Text,16),Width=width,Height=height,HorizontalContentAlignment=HorizontalAlignment.Center,Background=Brushes.Transparent,Foreground=Text,Template=ButtonSkin,ToolTip=help,Cursor=Cursors.Hand};AshVisuals.CenterTooltip(b,help);System.Windows.Automation.AutomationProperties.SetName(b,help);b.Click+=(_,_)=>action();return b;}
     static Button ActionButton(string title,Action action,Thickness? margin=null){var b=new Button{Content=title,Foreground=Text,Background=Hover,Height=34,HorizontalContentAlignment=HorizontalAlignment.Center,Template=ButtonSkin,Margin=margin??new Thickness(0),Padding=new Thickness(10,0,10,0),Cursor=Cursors.Hand};b.Click+=(_,_)=>action();return b;}
     void ToggleMaximize()=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
+    bool sidebarTabsDirty=true;
+    void ReleaseClosedSidebarRows()
+    {
+        if(sidebarOpen||lockedSpace)return;
+        tabList.Children.Clear();sidebarTabsDirty=true;
+    }
     void SetSidebar(bool open,bool dismissMenu=true)
     {
         if(!open)HideTabPreview();if(dismissMenu||(openMenuAnchor!=null&&IsInside(openMenuAnchor,sideHost)))DismissMenu();sidebarOpen=open;if(!isPrivate)state.SidebarOpen=open;double target=open?246:0;double from=sideHost.Width;
         sideHost.BeginAnimation(WidthProperty,null);sideHost.Width=target;
         if(chromeReady&&AshVisuals.Motion&&from!=target)
-            sideHost.BeginAnimation(WidthProperty,new DoubleAnimation(from,target,TimeSpan.FromMilliseconds(190)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+        {
+            var animation=new DoubleAnimation(from,target,TimeSpan.FromMilliseconds(190)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+            if(!open)animation.Completed+=(_,_)=>ReleaseClosedSidebarRows();
+            sideHost.BeginAnimation(WidthProperty,animation);
+        }
+        else if(!open)ReleaseClosedSidebarRows();
+        if(open&&sidebarTabsDirty)RenderTabs();
         side.IsEnabled=open;sideToggle.Background=open?B("#494355"):Brushes.Transparent;
         if(chromeReady){if(open)AshVisuals.Appear(side,0);QueueSave();}
     }
@@ -265,8 +283,16 @@ public sealed partial class MainWindow : Window
     }
     void RenderTabs()
     {
-        tabList.Children.Clear();
-        if(lockedSpace){tabList.Children.Add(ActionButton("Unlock Space",()=>lockOverlay.FocusPin(),new Thickness(0,6,0,0)));tabCount.Text="•";AshVisuals.CenterTooltip(tabCount,"Space locked",false);return;}
+        var countText=lockedSpace?"•":Work.Tabs.Count.ToString();
+        if(tabCount.Text!=countText)
+        {
+            tabCount.Text=countText;AshVisuals.CenterTooltip(tabCount,lockedSpace?"Space locked":$"{countText} open tabs in this Space",false);
+        }
+        // The closed sidebar has no visible tab rows. Defer expensive icon,
+        // preview and menu construction until the user actually opens it.
+        if(!sidebarOpen&&!lockedSpace){sidebarTabsDirty=true;return;}
+        tabList.Children.Clear();sidebarTabsDirty=false;
+        if(lockedSpace){tabList.Children.Add(ActionButton("Unlock Space",()=>lockOverlay.FocusPin(),new Thickness(0,6,0,0)));return;}
         if(Work.Tabs.Any(t=>t.Pinned))
         {
             RenderPinnedTabs();
@@ -293,15 +319,14 @@ public sealed partial class MainWindow : Window
         var addRow=new DockPanel();var shortcut=Label("CTRL+T",9,Dim,FontWeights.Medium);DockPanel.SetDock(shortcut,Dock.Right);addRow.Children.Add(shortcut);
         var plus=Glyph("plus",Muted,13);plus.Margin=new Thickness(2,0,10,0);DockPanel.SetDock(plus,Dock.Left);addRow.Children.Add(plus);addRow.Children.Add(Label("New tab",11.5,Muted,FontWeights.Normal));
         var newTabButton=CardButton(addRow,Subtle,32,()=>_ = AddTab());newTabButton.Margin=new Thickness(0,10,0,0);tabList.Children.Add(newTabButton);AttachTabDrop(newTabButton,false,null);
-        tabCount.Text=Work.Tabs.Count.ToString();AshVisuals.CenterTooltip(tabCount,$"{tabCount.Text} open tabs in this Space",false);
     }
     void AddRow(BrowserTab tab,bool grouped)
     {
         var row=new Border{Height=33,CornerRadius=new CornerRadius(8),Background=tab.Id==Active.Id?Selected:Brushes.Transparent,Margin=new Thickness(grouped?16:0,1,0,1)};
         var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(32)});g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(28)});row.Child=g;
-        var iconTile=new Border{Width=17,Height=17,CornerRadius=new CornerRadius(4),Background=B("#494b58"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+        var iconTile=new Border{Width=16,Height=16,UseLayoutRounding=true,SnapsToDevicePixels=true,CornerRadius=new CornerRadius(4),Background=B("#494b58"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         if(string.IsNullOrEmpty(tab.Url)){iconTile.Background=Brushes.Transparent;iconTile.Child=Glyph("newtab",Muted,16);}
-        else {iconTile.Background=Brushes.Transparent;iconTile.Child=SiteIcon(tab.Url,17,false,tab.Id);}
+        else {iconTile.Background=Brushes.Transparent;iconTile.Child=SiteIcon(tab.Url,16,false,tab.Id);}
         g.Children.Add(iconTile);
         var label=Label(tab.Title,11.5,tab.Id==Active.Id?Text:Muted,FontWeights.Normal);var labelRow=new DockPanel();
         if(tab.Pinned){var pin=Glyph("pin",tab.AutoStart?Accent:Dim,12);DockPanel.SetDock(pin,Dock.Right);pin.Margin=new Thickness(4,0,1,0);labelRow.Children.Add(pin);}
@@ -360,7 +385,7 @@ public sealed partial class MainWindow : Window
         var body=new Grid();tile.Child=body;
         bool horizontal=height==1&&width>1;
         var inner=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Orientation=horizontal?Orientation.Horizontal:Orientation.Vertical};
-        double iconSize=width==1||height==1?22:36;
+        double iconSize=width==1||height==1?24:36;
         FrameworkElement icon=string.IsNullOrEmpty(tab.Url)?Glyph("newtab",Muted,iconSize):SiteIcon(tab.Url,iconSize,false,tab.Id);
         inner.Children.Add(icon);
         if(height>1||horizontal)
@@ -552,7 +577,7 @@ public sealed partial class MainWindow : Window
     }
     void UnloadViews()
     {
-        viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();navigationActivity.Clear();loadTrace.Reset();
+        ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();navigationActivity.Clear();loadTrace.Reset();
         foreach(var view in views.Values.ToArray())try{pageViews.Children.Remove(view);view.Dispose();}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
         views.Clear();favicons.Clear();secureNavigations.Clear();errors.Clear();RefreshDownloadBadge();
     }
@@ -562,8 +587,8 @@ public sealed partial class MainWindow : Window
         session.DeletePrivateFolder(webDataDirectory);
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
-    void CloseTab(BrowserTab tab){if(lockedSpace)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);if(views.Remove(tab.Id,out var v)){pageViews.Children.Remove(v);v.Dispose();}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=w.Tabs[Math.Min(idx,w.Tabs.Count-1)].Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}}
-    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)pair.Value.Visibility=SpaceLaunch.IsViewVisible(tab.Id,pair.Key,lockedSpace)?Visibility.Visible:Visibility.Collapsed;RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);}
+    void CloseTab(BrowserTab tab){if(lockedSpace)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){pageViews.Children.Remove(v);v.Dispose();}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=w.Tabs[Math.Min(idx,w.Tabs.Count-1)].Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
+    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)pair.Value.Visibility=SpaceLaunch.IsViewVisible(tab.Id,pair.Key,lockedSpace)?Visibility.Visible:Visibility.Collapsed;RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);}
     async Task EnsureView(BrowserTab tab)
     {
         if(!Exists(tab))return;
@@ -604,6 +629,9 @@ public sealed partial class MainWindow : Window
             core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(!navigationActivity.Complete(tab.Id,e.NavigationId))return;if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();}QueueSave();if(e.IsSuccess&&!lockedSpace){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id)_ = CaptureTabPreview(tab);}};
             core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
             core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Current()&&!lockedSpace&&e.IsUserInitiated&&Address.IsWeb(e.Uri)){var target=e.Uri;Dispatcher.BeginInvoke(new Action(()=>{if(Current()&&!lockedSpace&&Active.Id==tab.Id)_ = AddTab(target);}));}};
+            // These subscriptions observe activity after the existing handlers
+            // update navigation state. Never suspend or reload background pages.
+            MonitorMemoryActivity(core,Current);
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
             core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
@@ -611,13 +639,13 @@ public sealed partial class MainWindow : Window
                 if(!Current())return;
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(!Current())return;
-                    navigationActivity.Forget(tab.Id);secureNavigations.Remove(tab.Id);errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
+                    navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
                     if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
                 }));
             };
             if(Address.IsWeb(tab.Url))core.Navigate(tab.Url);if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
         }
-        catch(Exception ex){if(!OwnsLiveView(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);pageViews.Children.Remove(view);view.Dispose();}environmentTask=null;navigationActivity.Forget(tab.Id);errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);}
+        catch(Exception ex){if(!OwnsLiveView(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);pageViews.Children.Remove(view);view.Dispose();}environmentTask=null;navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);RefreshMemoryTargets();errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);}
     }
     async Task CaptureFavicon(BrowserTab tab,CoreWebView2 core,WebView2CompositionControl view,int epoch)
     {
@@ -630,10 +658,20 @@ public sealed partial class MainWindow : Window
             using var stream=await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
             if(!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
             var icon=stream!=null?siteIcons.Remember(source,stream,theme):null;
-            if(icon==null&&!isPrivate)icon=await siteIcons.Fetch(source);
-            if(icon==null||!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
-            favicons[tab.Id]=icon;
-            if(Active.Id==tab.Id)RefreshTitle();
+            if(icon!=null)
+            {
+                favicons[tab.Id]=icon;
+                if(Active.Id==tab.Id)RefreshTitle();
+            }
+            // A tiny runtime PNG is useful immediately, but does not prevent a
+            // higher-resolution, matching site-declared icon in ordinary browsing.
+            if(!isPrivate&&(icon==null||SiteIcons.NeedsSharper(icon)))
+            {
+                var sharper=await siteIcons.Fetch(source);
+                if(sharper==null||!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
+                favicons[tab.Id]=sharper;
+                if(Active.Id==tab.Id)RefreshTitle();
+            }
         }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
     }
     void ReloadActive()
@@ -648,7 +686,7 @@ public sealed partial class MainWindow : Window
         if(!errors.Remove(tab.Id))return; // Repeated clicks must not dispose a new view.
         if(initializing.TryGetValue(tab.Id,out var ongoing))await ongoing;
         if(!Exists(tab)||epoch!=viewEpoch)return;
-        navigationActivity.Forget(tab.Id);if(views.Remove(tab.Id,out var v)){pageViews.Children.Remove(v);v.Dispose();}
+        navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){pageViews.Children.Remove(v);v.Dispose();}
         environmentTask=null;
         favicons.Remove(tab.Id);
         if(Active.Id==tab.Id)RefreshChrome(false);
@@ -845,7 +883,7 @@ public sealed partial class MainWindow : Window
     void DownloadsChanged()
     {
         if(closing)return;
-        RefreshDownloadBadge();QueueSave();
+        RefreshMemoryTargets();RefreshDownloadBadge();QueueSave();
     }
     void RefreshDownloadBadge()
     {
@@ -973,7 +1011,7 @@ public sealed partial class MainWindow : Window
     }
     FrameworkElement SiteIcon(string url,double size,bool fetch=true,Guid? tabId=null)
     {
-        var holder=new ContentControl{Width=size,Height=size,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
+        var holder=new ContentControl{Width=size,Height=size,UseLayoutRounding=true,SnapsToDevicePixels=true,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
         void Refresh()
         {
             var image=siteIcons.Find(url)??(tabId.HasValue?favicons.GetValueOrDefault(tabId.Value):null);
