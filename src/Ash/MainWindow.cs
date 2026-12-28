@@ -97,7 +97,7 @@ public sealed class MainWindow : Window
         address.LostKeyboardFocus+=(_,_)=>RefreshAddress();
         address.PreviewKeyDown+=async(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;await NavigateInput(address.Text);}else if(e.Key==Key.Escape){e.Handled=true;RefreshAddress(true);Keyboard.ClearFocus();}};
         AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler(OutsideSidebar),true);
-        PreviewKeyDown+=Keys;Closing+=(_,_)=>{closing=true;saveTimer.Stop();Save();};Closed+=(_,_)=>{foreach(var v in views.Values)v.Dispose();};
+        PreviewKeyDown+=Keys;Closing+=(_,_)=>{closing=true;saveTimer.Stop();Save();};Closed+=(_,_)=>{foreach(var v in views.Values)try{v.Dispose();}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}views.Clear();};
         BuildSidebar();SetSidebar(state.SidebarOpen);chromeReady=true;RenderShortcuts();
         Loaded+=async(_,_)=>{
             if(store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");

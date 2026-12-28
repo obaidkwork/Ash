@@ -74,6 +74,23 @@ Check(AppearanceCatalog.NormalizeColor("#D495A0",false)=="#d495a0"&&AppearanceCa
 Check(AppearanceCatalog.NormalizeColor("bad",false)==""&&AppearanceCatalog.NormalizeIcon("bad",false)=="dot","invalid group appearance safely reset");
 Check(MenuPointerGeometry.TipX(110,224)==110&&MenuPointerGeometry.TipX(-10,224)==18&&MenuPointerGeometry.TipX(250,224)==206,"pointer tracks anchor and avoids rounded corners");
 Check(MenuPointerGeometry.IsAbove(160,100)&&!MenuPointerGeometry.IsAbove(-10,100),"pointer flips when popup moves around target");
+int moveAttempts=0, waits=0;
+InstallMoveRetry.Run(()=>{moveAttempts++;if(moveAttempts<4)throw new IOException("sharing violation",unchecked((int)0x80070020));},()=>true,_=>waits++,maxAttempts:5,delay:()=>{});
+Check(moveAttempts==4&&waits==3,"retry temporary Windows sharing violations");
+int deniedAttempts=0;
+InstallMoveRetry.Run(()=>{if(++deniedAttempts==1)throw new UnauthorizedAccessException("temporarily denied");},()=>true,maxAttempts:2,delay:()=>{});
+Check(deniedAttempts==2,"retry temporary directory access denial");
+int permanentAttempts=0;bool permanentFailed=false;
+try{InstallMoveRetry.Run(()=>{permanentAttempts++;throw new IOException("path not found",unchecked((int)0x80070003));},()=>true,maxAttempts:5,delay:()=>{});}catch(IOException){permanentFailed=true;}
+Check(permanentFailed&&permanentAttempts==1,"do not retry non-lock errors");
+int exhaustedAttempts=0;bool exhausted=false;
+try{InstallMoveRetry.Run(()=>{exhaustedAttempts++;throw new IOException("locked",unchecked((int)0x80070021));},()=>true,maxAttempts:3,delay:()=>{});}catch(IOException e){exhausted=e.Message.Contains("retry setup");}
+Check(exhausted&&exhaustedAttempts==3,"bounded lock wait with actionable error");
+int alteredAttempts=0;bool altered=false;
+try{InstallMoveRetry.Run(()=>{alteredAttempts++;throw new IOException("shared",unchecked((int)0x80070020));},()=>false,maxAttempts:5,delay:()=>{});}catch(IOException){altered=true;}
+Check(altered&&alteredAttempts==1,"never retry if source/destination changed");
+var moveRoot=Path.Combine(Path.GetTempPath(),"ash-move-test-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(moveRoot);try{var source=Path.Combine(moveRoot,"old");var destination=Path.Combine(moveRoot,"backup");Directory.CreateDirectory(source);File.WriteAllText(Path.Combine(source,"test.txt"),"old");InstallMoveRetry.DirectoryMove(source,destination);Check(!Directory.Exists(source)&&File.ReadAllText(Path.Combine(destination,"test.txt"))=="old","directory move preserves file contents");}finally{Directory.Delete(moveRoot,true);}
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
@@ -132,7 +149,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,4),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,5),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.5
+# Ash — developer preview 0.1.6
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -21,6 +21,13 @@ These are approved design concepts, not screenshots of a tested Windows build.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.6
+
+- Update/installer handoff fix: setup changes its working directory out of the existing installation, even when started by the older updater, and the browser now passes its process ID and releases the WebView2 controls before exit.
+- Setup and uninstaller wait for Ash to exit and retry only temporary Windows sharing/lock/access errors. If files stay locked, setup reports the issue and offers Retry; no unrelated process is terminated.
+- Preserve prior Windows registration and shortcut if an upgrade cannot replace locked files. User data is untouched.
+- 82 automated checks, including temporary sharing violations, bounded retries and non-lock-error behavior. Native Windows upgrade still needs confirmation.
 
 ## What’s new in 0.1.5
 
@@ -99,7 +106,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 76 passed, covering group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 82 passed, covering installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

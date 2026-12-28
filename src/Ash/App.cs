@@ -12,7 +12,7 @@ public static class App
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.Resources[typeof(System.Windows.Controls.Button)]=AshVisuals.ButtonStyle();
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AshBrowser");
-        try { Directory.CreateDirectory(directory); var win = new MainWindow(directory); app.Run(win); }
+        try { Directory.CreateDirectory(directory); Directory.SetCurrentDirectory(directory); var win = new MainWindow(directory); app.Run(win); }
         catch (Exception ex) { MessageBox.Show("Ash could not start.\n"+ex.Message,"Ash",MessageBoxButton.OK,MessageBoxImage.Error); }
     }
 }

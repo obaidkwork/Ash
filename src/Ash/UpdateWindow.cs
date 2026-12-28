@@ -54,7 +54,8 @@ internal sealed class UpdateWindow:Window
             {
                 using var guard=new FileStream(downloaded,FileMode.Open,FileAccess.Read,FileShare.Read);
                 if(!await UpdateCatalog.VerifyFile(downloaded,release,cancellation.Token)){downloaded=null;status.Text="Update file changed";detail.Text="The update was not installed. Check for updates again.";action.Visibility=Visibility.Collapsed;return;}
-                var psi=new ProcessStartInfo(downloaded){UseShellExecute=true,Verb="runas"};
+                var psi=new ProcessStartInfo(downloaded){UseShellExecute=true,Verb="runas",WorkingDirectory=Path.GetDirectoryName(downloaded)!};
+                psi.ArgumentList.Add("--wait-for-ash");psi.ArgumentList.Add(Environment.ProcessId.ToString());
                 using var process=Process.Start(psi)??throw new IOException("Windows did not start the installer.");
                 startingSetup=true;DialogResult=true;
             }
