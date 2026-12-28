@@ -4,6 +4,8 @@
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
+[Visit the Ash website](https://obaidkwork.github.io/Ash/) · [Download the Windows preview](https://github.com/obaidkwork/Ash/releases)
+
 ## Design
 
 ![Approved focus-mode concept](design/V9-01-Focus.png)

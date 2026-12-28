@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#202020">
+<meta name="description" content="Ash is a thoughtfully designed Windows browser preview with a floating navigation bar, Spaces, and a calmer way to browse.">
+<meta property="og:title" content="Ash — A little more room for what matters">
+<meta property="og:description" content="A thoughtfully designed browser for Windows. Explore the interface and download the latest developer preview.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://obaidkwork.github.io/Ash/">
+<meta property="og:image" content="https://obaidkwork.github.io/Ash/assets/ash.png">
+<link rel="canonical" href="https://obaidkwork.github.io/Ash/">
+<title>Ash — A little more room for what matters</title>
+<link rel="icon" href="assets/ash.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+<symbol id="sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="10" rx="2"/><rect x="15" y="3" width="6" height="10" rx="2"/><rect x="3" y="15" width="6" height="6" rx="2"/><rect x="11" y="15" width="10" height="6" rx="2"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+<symbol id="forward" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M20 5v5h-5M20 10a8 8 0 1 0-.9 8"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="19" cy="12" r=".9"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol>
+<symbol id="extension" viewBox="0 0 24 24"><path d="M3 7h5V5a2 2 0 0 1 4 0v2h5v4h2a2 2 0 0 1 0 4h-2v5h-5v-2a2 2 0 0 0-4 0v2H3v-5h2a2 2 0 0 0 0-4H3Z"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.3"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav-wrap">
+<nav class="nav shell" aria-label="Main navigation">
+<a href="./" class="brand" aria-label="Ash home"><img src="assets/ash.svg" alt="" width="35" height="35"><span>ash<span class="brand-dot">.</span></span></a>
+<div class="nav-links"><a href="#features">Features</a><a href="#design">Explore</a><a href="https://github.com/obaidkwork/Ash">Source <svg class="ico"><use href="#external"/></svg></a></div>
+<a class="nav-download" href="#download">Download <svg class="ico"><use href="#down"/></svg></a>
+</nav>
+</header>
+<main id="main">
+<section class="hero shell">
+<div class="hero-copy">
+<div class="release-pill"><span class="live-dot"></span><span data-version>v0.1.15</span><span class="pill-divider"></span>Developer preview</div>
+<h1>A little more room<br class="wide-break"> for <span>what matters.</span></h1>
+<p>A thoughtfully designed browser for Windows. Keep your spaces organized, your controls within reach, and the web at the center of it all.</p>
+<div class="hero-actions">
+<a class="button primary" data-download href="https://github.com/obaidkwork/Ash/releases/download/v0.1.15/Ash-0.1.15-Windows-x64-Setup.exe"><svg class="ico"><use href="#down"/></svg> Download for Windows</a>
+<a class="button quiet" href="#design">Explore Ash <svg class="ico"><use href="#arrow"/></svg></a>
+</div>
+<div class="hero-meta">Windows x64 <span>·</span> <span data-size>138.5 MB</span> <span>·</span> Free developer preview</div>
+</div>
+<div class="hero-stage" aria-label="Illustration of Ash browser interface">
+<div class="stage-halo"></div>
+<div class="browser-demo" id="demo" data-theme="dark" data-glass="true" data-sidebar="true">
+<div class="demo-title"><div class="title-left"><img src="assets/ash.svg" alt="" width="21" height="21"><button type="button" id="toggle-sidebar" aria-label="Toggle illustrated sidebar" title="Toggle sidebar" aria-pressed="true"><svg class="ico"><use href="#sidebar"/></svg></button><small>5</small></div><span class="demo-title-label">New tab</span><div class="window-controls" aria-hidden="true"><span>−</span><span>□</span><span>×</span></div></div>
+<div class="demo-main">
+<aside class="demo-sidebar" aria-label="Illustrative Spaces and tabs">
+<div class="side-head"><span>Open tabs</span><svg class="ico"><use href="#more"/></svg></div>
+<div class="pin-grid"><div class="pin large"><span class="site-glyph violet">✳</span><small>Inspiration</small></div><div class="pin"><span class="site-glyph mint">N</span></div><div class="pin"><span class="site-glyph coral">▶</span></div><div class="pin wide"><span class="site-glyph blue">✉</span><small>Inbox</small></div></div>
+<div class="side-rule"></div>
+<div class="group"><span class="group-dot"></span> Design <small>2</small></div>
+<div class="tab-row"><span class="tab-icon mint">f</span> Design journal <span>×</span></div>
+<div class="tab-row"><span class="tab-icon violet">S</span> Studio notes <span>×</span></div>
+<div class="side-rule"></div>
+<div class="tab-row current"><svg class="ico"><use href="#globe"/></svg> New tab <span>×</span></div>
+<div class="tab-row new-row"><svg class="ico"><use href="#plus"/></svg> New tab <small>CTRL T</small></div>
+<div class="space-box"><span class="space-caption">SPACES</span><div class="space-current"><span class="space-symbol"><svg class="ico"><use href="#folder"/></svg></span><div><b>Personal</b><small>2 Spaces</small></div><span class="chevron">⌄</span></div></div>
+</aside>
+<div class="demo-page">
+<div class="wallpaper-glow"></div>
+<div class="demo-greeting"><img src="assets/ash.svg" alt="" width="64" height="64"><strong>Where to next?</strong><small>A little more room for what matters.</small></div>
+<div class="demo-dock"><span class="dock-tile"><span class="site-glyph mint">N</span></span><span class="dock-tile"><span class="site-glyph coral">▶</span></span><span class="dock-tile"><span class="site-glyph blue">✉</span></span><span class="dock-tile"><svg class="ico"><use href="#folder"/></svg></span><span class="dock-tile"><svg class="ico"><use href="#plus"/></svg></span></div>
+<div class="demo-toolbar"><svg class="ico"><use href="#back"/></svg><svg class="ico"><use href="#forward"/></svg><svg class="ico"><use href="#reload"/></svg><div class="demo-address"><svg class="ico"><use href="#search"/></svg><span>Search or enter address</span><svg class="ico"><use href="#star"/></svg></div><svg class="ico"><use href="#extension"/></svg><svg class="ico"><use href="#down"/></svg><svg class="ico"><use href="#more"/></svg></div>
+</div></div></div>
+<div class="stage-caption"><span><span class="tiny-dot"></span> Interface illustration</span><span>Windows desktop · Ash design system</span></div>
+</div>
+</section>
+<section class="section shell" id="features">
+<div class="section-intro"><span class="eyebrow">01 / THE EXPERIENCE</span><h2>Make the web<br>feel like yours.</h2><p>Designed around the things you do every day, with a familiar browser engine and a different approach to the interface.</p></div>
+<div class="features">
+<article class="feature feature-large"><div class="feature-icon"><svg class="ico"><use href="#sidebar"/></svg></div><div class="feature-copy"><span class="eyebrow">FOCUS</span><h3>The floating bar.</h3><p>Navigation lives at the bottom, leaving the page open and uncluttered. Reveal the sidebar when you need it.</p></div><div class="bar-art" aria-hidden="true"><div class="art-viewport"><div class="art-line"></div><div class="art-line short"></div><div class="art-image"></div></div><div class="art-bar"><svg class="ico"><use href="#back"/></svg><svg class="ico"><use href="#reload"/></svg><span>Search or enter address</span><svg class="ico"><use href="#more"/></svg></div></div></article>
+<article class="feature feature-large"><div class="feature-icon"><svg class="ico"><use href="#grid"/></svg></div><div class="feature-copy"><span class="eyebrow">ORGANIZATION</span><h3>Spaces for everything.</h3><p>Personal, work, or whatever comes next. Group tabs, pin favorites in a resizable bento grid, and keep your shortcuts close.</p></div><div class="bento-art" aria-hidden="true"><div class="bento-tile bento-wide"><span class="site-glyph violet">✳</span><span>Design</span></div><div class="bento-tile"><span class="site-glyph mint">N</span></div><div class="bento-tile"><span class="site-glyph coral">▶</span></div><div class="bento-tile bento-wide"><svg class="ico"><use href="#folder"/></svg><span>Research</span></div></div></article>
+<article class="feature"><div class="feature-icon"><svg class="ico"><use href="#layers"/></svg></div><h3>Matte or glass.</h3><p>Light and Dark themes, optional frosted glass, custom tint colors and your own wallpaper.</p></article>
+<article class="feature"><div class="feature-icon"><svg class="ico"><use href="#lock"/></svg></div><h3>Close off distractions.</h3><p>Use private windows and optionally lock a Space with a four-digit PIN. The Space lock is a local interface gate, not encryption.</p></article>
+<article class="feature"><div class="feature-icon"><svg class="ico"><use href="#bolt"/></svg></div><h3>Considerate by design.</h3><p>Inactive Spaces stay unloaded until opened, and quiet background tabs can request a lower memory target without forced reloads.</p></article>
+<article class="feature"><div class="feature-icon"><svg class="ico"><use href="#extension"/></svg></div><h3>Make it your toolkit.</h3><p>Manage compatible unpacked Chromium extensions, downloads, bookmarks, browsing history and the runtime's password-saving prompt.</p></article>
+</div>
+<div class="footnote"><svg class="ico"><use href="#info"/></svg> Extension compatibility varies. Direct Chrome Web Store or Edge Add-ons installation is not supported by WebView2.</div>
+</section>
+<section class="section shell appearance-section" id="design">
+<div class="appearance-card">
+<div><span class="eyebrow">02 / MAKE IT YOURS</span><h2>Your space.<br>Your atmosphere.</h2><p>Try the appearance of Ash in the illustration above. Switch between matte Light and Dark, turn glass on or off, or choose a tint.</p><a class="text-link" href="#main">Back to the illustration <svg class="ico"><use href="#external"/></svg></a></div>
+<div class="appearance-controls" aria-label="Interactive appearance controls">
+<div class="control-row"><div><b>Theme</b><small>Choose your base surface</small></div><div class="segments"><button type="button" data-theme-choice="dark" aria-pressed="true"><svg class="ico"><use href="#moon"/></svg> Dark</button><button type="button" data-theme-choice="light" aria-pressed="false"><svg class="ico"><use href="#sun"/></svg> Light</button></div></div>
+<div class="control-row"><div><b>Glass</b><small>Frosted material on floating controls</small></div><button class="switch" type="button" id="glass-toggle" role="switch" aria-checked="true" aria-label="Glass preview"><span></span></button></div>
+<div class="control-row tint-row"><div><b>Tint</b><small>Find a little color</small></div><div class="swatches" aria-label="Tint choices"><button type="button" style="--swatch:#b0a0ff" data-tint="#b0a0ff" aria-label="Lavender" aria-pressed="true"></button><button type="button" style="--swatch:#91c9c4" data-tint="#91c9c4" aria-label="Sea glass" aria-pressed="false"></button><button type="button" style="--swatch:#e0a88d" data-tint="#e0a88d" aria-label="Peach" aria-pressed="false"></button><button type="button" style="--swatch:#9fbc90" data-tint="#9fbc90" aria-label="Sage" aria-pressed="false"></button></div></div>
+<div class="live-material" id="material-preview"><svg class="ico"><use href="#layers"/></svg><div><b>Made to feel right.</b><small>Live preview of Ash’s material</small></div><span></span></div>
+</div>
+</div>
+</section>
+<section class="section shell download-section" id="download">
+<div class="download-card">
+<div class="download-copy"><img src="assets/ash.svg" alt="" width="64" height="64"><span class="eyebrow">03 / GET ASH</span><h2>Ready for<br>something different?</h2><p>Download the Windows developer preview, explore the browser, and follow the project as it evolves.</p></div>
+<div class="download-details"><div class="version-row"><span class="live-dot"></span><b data-version>v0.1.15</b><span class="status-label">PREVIEW</span></div><div class="platform"><div><b>Windows x64</b><small>Standalone setup · <span data-size>138.5 MB</span></small></div><svg class="ico"><use href="#down"/></svg></div><a class="button primary full" data-download href="https://github.com/obaidkwork/Ash/releases/download/v0.1.15/Ash-0.1.15-Windows-x64-Setup.exe">Download Ash <svg class="ico"><use href="#arrow"/></svg></a><a class="text-link" data-release href="https://github.com/obaidkwork/Ash/releases/tag/v0.1.15">Release notes and checksum <svg class="ico"><use href="#external"/></svg></a><details><summary>System requirements &amp; safety</summary><p>Windows x64, Microsoft Edge WebView2 Evergreen Runtime, and administrator approval for installation. The .NET runtime is bundled. This is an unsigned developer preview, not a production browser. Verify the SHA-256 on GitHub before running. Native Windows testing is ongoing; avoid sensitive browsing for now.</p><a href="https://developer.microsoft.com/en-us/microsoft-edge/webview2/">Get WebView2 <svg class="ico"><use href="#external"/></svg></a></details></div>
+</div>
+</section>
+</main>
+<footer class="shell footer"><div class="footer-brand"><a class="brand" href="./"><img src="assets/ash.svg" alt="" width="32" height="32"><span>ash<span class="brand-dot">.</span></span></a><span>Thoughtfully built for Windows.</span></div><div class="footer-links"><a href="https://github.com/obaidkwork/Ash">GitHub <svg class="ico"><use href="#external"/></svg></a><a href="https://github.com/obaidkwork/Ash/releases">All releases</a><a href="https://github.com/obaidkwork">Obaid K.</a></div><span class="copyright">© <span id="year">2026</span> Ash. Developer preview.</span></footer>
+</body>
+</html>
