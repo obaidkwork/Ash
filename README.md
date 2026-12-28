@@ -14,7 +14,7 @@ These are approved design concepts, not screenshots of a tested Windows build.
 
 ## Try the Windows preview
 
-1. Build the app using the instructions below, or extract a supplied **Ash-0.1.1-Windows-x64-Preview.zip** into a normal folder. Keep the files together.
+1. Download the Windows x64 preview ZIP from [GitHub Releases](https://github.com/obaidkwork/Ash/releases), or build the app using the instructions below. Extract the ZIP into a normal folder and keep the files together.
 2. Open **Ash.exe** on a Windows 11 x64 PC. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) needs to be installed (normally present on Windows 11).
 3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
 4. Create tabs/workspaces with the sidebar, right-click a tab for grouping, and use the `+` in the new-tab shortcut dock to create a shortcut or shortcut folder.
@@ -71,6 +71,6 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 40 passed, covering URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
-Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. No public binary release is available yet; native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
+Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 
 Microsoft references: [WPF WebView2 composition](https://learn.microsoft.com/en-us/microsoft-edge/webview2/platforms/wpf), [WebView2 composition control](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.wpf.webview2compositioncontrol), [WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33).
