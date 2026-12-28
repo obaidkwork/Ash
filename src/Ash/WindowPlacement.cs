@@ -55,6 +55,14 @@ internal static class WindowPlacement
         return true;
     }
 
+    public static PixelRect? MonitorWorkArea(IntPtr hwnd)
+    {
+        var monitor=MonitorFromWindow(hwnd,DefaultToNearest);
+        var info=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
+        if(monitor==IntPtr.Zero||!GetMonitorInfo(monitor,ref info))return null;
+        return info.Work.Pixels;
+    }
+
     public static void ApplyAppearance(IntPtr hwnd)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;

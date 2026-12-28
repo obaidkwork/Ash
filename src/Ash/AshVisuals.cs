@@ -74,7 +74,7 @@ internal static class AshVisuals
     // Ash owns every pixel of the matte menu, including the single hairline divider.
     public static ContextMenu Menu()
     {
-        var menu=new ContextMenu{Background=Paint("#292b31"),Foreground=Paint("#efeff5"),BorderBrush=Paint("#42454e"),BorderThickness=new Thickness(1),Padding=new Thickness(6),MinWidth=224,MaxWidth=340,MaxHeight=440,FontSize=12,FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI"),FocusVisualStyle=null,UseLayoutRounding=true,SnapsToDevicePixels=true};
+        var menu=new ContextMenu{Background=Paint("#292b31"),Foreground=Paint("#efeff5"),BorderBrush=Paint("#42454e"),BorderThickness=new Thickness(1),Padding=new Thickness(6),MinWidth=224,MaxWidth=340,FontSize=12,FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI"),FocusVisualStyle=null,UseLayoutRounding=true,SnapsToDevicePixels=true};
         var template=new ControlTemplate(typeof(ContextMenu));
         var shell=new FrameworkElementFactory(typeof(Grid));shell.Name="MenuShell";shell.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var border=new FrameworkElementFactory(typeof(Border));border.Name="Panel";border.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));border.SetBinding(Border.BackgroundProperty,Parent("Background"));border.SetBinding(Border.BorderBrushProperty,Parent("BorderBrush"));border.SetBinding(Border.BorderThicknessProperty,Parent("BorderThickness"));border.SetBinding(Border.PaddingProperty,Parent("Padding"));
@@ -139,6 +139,17 @@ internal static class AshVisuals
     }
     public static Style ThinScrollbars()=>(Style)ScrollStyles()["ThinScrollbars"];
     public static Style FloatingScrollViewer()=>(Style)ScrollStyles()["FloatingScrollViewer"];
+
+    public static Brush NewTabBackground(BrowserAppearance appearance)
+    {
+        var (start,middle,end)=BrowserPalette.NewTabGradient(appearance);
+        Color C(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+        var gradient=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,1)};
+        gradient.GradientStops.Add(new GradientStop(C(start),0));
+        gradient.GradientStops.Add(new GradientStop(C(middle),.47));
+        gradient.GradientStops.Add(new GradientStop(C(end),1));
+        gradient.Freeze();return gradient;
+    }
 
     // Colored glass coating. For real controls FrostedBackdrop underneath
     // supplies live Gaussian blur; foreground actions and text are not blurred.
@@ -205,18 +216,37 @@ internal static class AshVisuals
     public static void Open(ContextMenu menu, FrameworkElement anchor, bool above=true,double gap=12)
     {
         menu.PlacementTarget=anchor;menu.Placement=PlacementMode.Custom;
-        // Limit height to the space before the anchor so Windows never has to slide a tall menu onto a bottom bar.
-        if(Window.GetWindow(anchor) is Window owner)
+        // Natural content height on normal windows; restrict only to space actually
+        // available beside the anchor, accounting for the monitor work area at its DPI.
+        bool placementAbove=above;
+        var owner=Window.GetWindow(anchor);
+        void FitMenu()
         {
+            if(owner==null||!anchor.IsLoaded)return;
             var position=anchor.TranslatePoint(new Point(),owner);
-            double available=above?position.Y:owner.ActualHeight-position.Y-anchor.ActualHeight;
-            menu.MaxHeight=Math.Clamp(available-gap-6,56,440);
+            double upper=Math.Max(0,position.Y),lower=Math.Max(0,owner.ActualHeight-position.Y-anchor.ActualHeight);
+            var hwnd=new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+            if(hwnd!=IntPtr.Zero&&WindowPlacement.MonitorWorkArea(hwnd) is PixelRect work)
+            {
+                try
+                {
+                    double dpi=VisualTreeHelper.GetDpi(anchor).DpiScaleY;
+                    double anchorTop=anchor.PointToScreen(new Point()).Y;
+                    double anchorBottom=anchor.PointToScreen(new Point(0,anchor.ActualHeight)).Y;
+                    upper=Math.Max(0,Math.Min(upper,(anchorTop-work.Top)/dpi));
+                    lower=Math.Max(0,Math.Min(lower,(work.Bottom-anchorBottom)/dpi));
+                }catch(InvalidOperationException){}
+            }
+            placementAbove=MenuPointerGeometry.PreferAbove(above,upper,lower,gap);
+            var height=MenuPointerGeometry.FitHeight(placementAbove?upper:lower,gap);
+            if(menu.MaxHeight!=height)menu.MaxHeight=height;
         }
+        FitMenu();
         menu.CustomPopupPlacementCallback=(popup,target,offset)=>{
             double x=(target.Width-popup.Width)/2+offset.X;
             var top=new CustomPopupPlacement(new Point(x,-popup.Height-gap+offset.Y),PopupPrimaryAxis.Horizontal);
             var bottom=new CustomPopupPlacement(new Point(x,target.Height+gap+offset.Y),PopupPrimaryAxis.Horizontal);
-            return above?new[]{top,bottom}:new[]{bottom,top};
+            return placementAbove?new[]{top,bottom}:new[]{bottom,top};
         };
         menu.ApplyTemplate();
         if(menu.Template.FindName("Panel",menu) is Border body)body.Margin=new Thickness(0,8,0,8);
@@ -224,6 +254,7 @@ internal static class AshVisuals
         Point last=new(double.NaN,double.NaN);
         EventHandler reposition=(_,_)=>{
             if(!menu.IsOpen||!anchor.IsLoaded)return;
+            FitMenu();
             Point now;try{now=anchor.PointToScreen(new Point());}catch(InvalidOperationException){return;}
             if(now==last)return;last=now;
             menu.HorizontalOffset=menu.HorizontalOffset==0?.001:0; // invalidate native popup placement

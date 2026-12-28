@@ -27,5 +27,12 @@ public static class MenuPointerGeometry
 {
     public static double TipX(double anchorX,double width)
       => width<=36?Math.Max(0,width/2):Math.Clamp(anchorX,18,width-18);
+    // No fixed 440 DIP cap: fit the actual menu until available responsive space
+    // runs out, then let the ScrollViewer expose its thumb.
+    public static double FitHeight(double available,double gap)
+        => Math.Max(1,Math.Floor(Math.Max(0,available)-Math.Max(0,gap)-6));
+    public static bool PreferAbove(bool above,double availableAbove,double availableBelow,double gap)
+        => above ? FitHeight(availableAbove,gap)>=72||availableAbove>=availableBelow
+                 : FitHeight(availableBelow,gap)<72&&availableAbove>availableBelow;
     public static bool IsAbove(double anchorY,double menuHeight)=>anchorY>=menuHeight/2;
 }

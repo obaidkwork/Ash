@@ -11,6 +11,8 @@ internal sealed class PinEntry:StackPanel
     readonly PasswordBox[] boxes=new PasswordBox[4];
     public string Value=>string.Concat(boxes.Select(x=>x.Password));
     public event EventHandler? SubmitRequested;
+    // Fired once per completed typing/paste operation, never by clearing or setup.
+    public event EventHandler? Completed;
     public PinEntry(string label)
     {
         Orientation=Orientation.Horizontal;HorizontalAlignment=HorizontalAlignment.Center;
@@ -28,6 +30,7 @@ internal sealed class PinEntry:StackPanel
                 if(e.Text.Length!=1||e.Text[0]<'0'||e.Text[0]>'9')return;
                 box.Password=e.Text;
                 if(index<3)boxes[index+1].Focus();
+                NotifyCompletion();
             };
             box.PreviewKeyDown+=(_,e)=>{
                 if(e.Key==Key.Back)
@@ -50,10 +53,12 @@ internal sealed class PinEntry:StackPanel
                     int start=value.Length==4?0:index;
                     for(int j=0;j<value.Length&&start+j<4;j++)boxes[start+j].Password=value[j].ToString();
                     boxes[Math.Min(3,start+value.Length)].Focus();
+                    NotifyCompletion();
                 }catch(System.Runtime.InteropServices.COMException){}
             });
         }
     }
+    void NotifyCompletion(){if(SpacePin.Valid(Value))Completed?.Invoke(this,EventArgs.Empty);}
     public void Clear(){foreach(var box in boxes)box.Clear();}
     public void FocusFirst(){if(IsVisible)boxes[0].Focus();}
     static ControlTemplate CellTemplate()

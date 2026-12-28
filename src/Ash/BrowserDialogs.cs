@@ -39,6 +39,7 @@ internal sealed class SpacePinWindow:AshDialog
         }
         var submit=Button(create?"Set PIN":"Verify",Submit);submit.IsDefault=true;submit.Background=B("#393646");SetFooter(cancel,submit);
         pin.SubmitRequested+=(_,_)=>{if(create)again.FocusFirst();else Submit();};again.SubmitRequested+=(_,_)=>Submit();
+        pin.Completed+=(_,_)=>{if(create)again.FocusFirst();else Submit();};
         Loaded+=(_,_)=>pin.FocusFirst();
     }
 }

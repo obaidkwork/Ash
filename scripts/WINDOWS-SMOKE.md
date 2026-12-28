@@ -51,3 +51,10 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Compare actual vector logo in title strip, new tab wallpaper, About/Appearance/Update, Lock wall and installer/uninstaller at each DPI to approved icon. No bitmap logo art in application UI; Windows executable icon uses multi-size ICO.
 - From an unlocked protected Space lock it: entire window (including sidebar, toolbar, tabs/address/title bar chrome) hidden behind opaque frosted wall; no page text/URLs visible, keyboard accelerators do not reach hidden chrome; minimize/maximize/close still work. Four separate masked cells: type digits, edit/backspace, paste a four-digit PIN, Enter or Unlock; wrong PIN, cooldown, correct PIN. Choose another Space, switch back and see same wall, and restart while locked, no page loaded until verified. Verify four cells also in Set PIN / Confirm PIN / Verify PIN for change or remove. Use invented PIN only.
 - Confirm browser menu has no Close window row and mixed grouped/ungrouped tabs are separated only by a hairline; named group headings, pin indicators, drag/close/open behavior remain.
+
+## Final interaction refinements (0.1.10)
+
+- Reset the wallpaper and inspect default new tab in both themes with several tints: barely tinted diagonal gradient starts at exact theme base; choosing a custom wallpaper replaces it. Appearance preview matches.
+- Lock a Space. Type three digits (stay locked), then fourth correct digit (unlock immediately, no button). Test full PIN paste, wrong fourth digit, three-attempt cooldown, and leading zero. Verify Set PIN requires deliberate confirmation and verification auto-submits.
+- Open browser menu on a live page at default/maximized size, then on blank tab: no scrollbar with all rows visible. Reduce window/monitor work area until necessary; vertical scrollbar appears, all actions reachable, pointer and gap preserved. Verify on 100%, 125%, 150% DPI and secondary monitor.
+- Blank tab row shows compass, loaded pages continue to use website favicon.

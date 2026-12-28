@@ -16,7 +16,6 @@ internal sealed class LockWall:Grid
     readonly TextBlock status=new(){FontSize=12,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,MinHeight=29,Margin=new Thickness(0,9,0,5)};
     readonly PinEntry pin=new("Unlock PIN");
     readonly Image logo=new(){Width=60,Height=60,Margin=new Thickness(0,0,0,21)};
-    readonly Button confirm;
     public Button SwitchButton{get;}
     public string EnteredPin=>pin.Value;
     public LockWall(Action unlock,Action minimize,Action maximize,Action close,Action<Button> switchSpace)
@@ -29,11 +28,10 @@ internal sealed class LockWall:Grid
         foreach(Button b in controls.Children)b.Background=Brushes.Transparent;Children.Add(controls);
         var form=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Width=360};
         form.Children.Add(logo);name.Foreground=AshTheme.Paint("#efeff5");form.Children.Add(name);
-        var detail=new TextBlock{Text="This Space is locked. Enter your four-digit PIN.",TextAlignment=TextAlignment.Center,Foreground=AshTheme.Paint("#bbbeca"),FontSize=12,Margin=new Thickness(0,8,0,25)};
+        var detail=new TextBlock{Text="This Space is locked. Enter your four-digit PIN to unlock.",TextAlignment=TextAlignment.Center,Foreground=AshTheme.Paint("#bbbeca"),FontSize=12,Margin=new Thickness(0,8,0,25)};
         form.Children.Add(detail);form.Children.Add(pin);status.Foreground=AshTheme.Paint("#bbbeca");form.Children.Add(status);
-        confirm=Button("Unlock Space",unlock,216,37);confirm.Background=AshTheme.Paint("#393646");form.Children.Add(confirm);
         SwitchButton=Button("Choose another Space",()=>{},216,34);SwitchButton.Background=Brushes.Transparent;SwitchButton.Margin=new Thickness(0,9,0,0);SwitchButton.Click+=(_,_)=>switchSpace(SwitchButton);form.Children.Add(SwitchButton);
-        Children.Add(form);pin.SubmitRequested+=(_,_)=>unlock();
+        Children.Add(form);pin.Completed+=(_,_)=>unlock();
     }
     static Button Button(string title,Action action,double width,double height)
     {

@@ -238,7 +238,7 @@ internal sealed class BrowserAppearanceWindow:AshDialog
         preview.Background=P("#232730");
         var grid=new Grid{ClipToBounds=true};
         // Same independent source + clipped blur path used by the browser bar.
-        var samplePage=new Grid{ClipToBounds=true,Background=image!=null?new ImageBrush(image){Stretch=Stretch.UniformToFill}:P("#232730")};
+        var samplePage=new Grid{ClipToBounds=true,Background=image!=null?new ImageBrush(image){Stretch=Stretch.UniformToFill}:AshVisuals.NewTabBackground(Result)};
         var greeting=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,24)};
         Brush greetingInk=image!=null?(WallpaperContrast.UseDarkInk(image)?Brushes.Black:Brushes.White):P("#efeff5");
         greeting.Children.Add(new Image{Width=22,Height=22,Source=AshBrand.Flame(greetingInk)});

@@ -28,6 +28,14 @@ public static class BrowserPalette
         int Channel(int i)=>(int)Math.Round(Convert.ToInt32(a.Substring(i,2),16)*(1-amount)+Convert.ToInt32(b.Substring(i,2),16)*amount);
         return $"#{Channel(1):x2}{Channel(3):x2}{Channel(5):x2}";
     }
+    public static (string Start,string Middle,string End) NewTabGradient(BrowserAppearance appearance)
+    {
+        bool light=appearance.Theme=="Light";
+        string basis=light?"#f5f5f5":"#202020";
+        string tint=BrowserAppearance.ValidTint(appearance.Tint)?appearance.Tint:"#b0a0ff";
+        // Almost neutral: at most 4.5% tint on light and 6% on dark.
+        return (basis,Mix(basis,tint,.018),Mix(basis,tint,light?.045:.06));
+    }
     public static double Contrast(string a,string b)
     {
         double Lum(string s) {

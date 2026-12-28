@@ -216,13 +216,24 @@ Check(SiteIconDiscovery.Candidates("<head><base href='/assets/'><link rel='icon'
 Check(SiteIconDiscovery.Candidates("<head><!-- <link rel='icon' href='/comment.ico'> --><script>let s='<link rel=icon href=/script.ico>';</script><link rel=icon href=/real.ico></head>",baseSite,true).Single().AbsolutePath=="/real.ico","ignore script/comment masquerading as icon");
 Check(!SiteIconDiscovery.Candidates("<link rel=icon href='file:///secrets'><link rel=icon href='https://user:pass@example.test/a.ico'><link rel=icon type='image/svg+xml' href='/vector.svg'>",baseSite,false).Any(),"unsafe scheme, credentials and unsupported SVG rejected by anonymous fetcher");
 Check(SiteIconDiscovery.Candidates("<link rel=icon href=/a.ico><link rel='shortcut icon' href=/a.ico>",baseSite,true).Count==1,"duplicate icon candidates coalesced");
+// Compact UI refinements: natural menu height and subtle default new-tab tint.
+Check(MenuPointerGeometry.FitHeight(806,18)==782,"normal-height anchored menu is no longer capped at 440");
+Check(MenuPointerGeometry.FitHeight(360,18)==336,"short viewport caps menu so responsive scrolling can engage");
+Check(MenuPointerGeometry.PreferAbove(true,806,12,18)&&!MenuPointerGeometry.PreferAbove(false,22,600,12),"menu stays on preferred side when space permits");
+Check(!MenuPointerGeometry.PreferAbove(true,32,400,12)&&MenuPointerGeometry.PreferAbove(false,400,32,12),"menu uses other side if preferred side has no usable room");
+var darkGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Dark",Tint="#b0a0ff"});
+var lightGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Light",Tint="#b0a0ff"});
+Check(darkGradient.Start=="#202020"&&darkGradient.End==BrowserPalette.Mix("#202020","#b0a0ff",.06),"dark default new-tab gradient stays nearly neutral");
+Check(lightGradient.Start=="#f5f5f5"&&lightGradient.End==BrowserPalette.Mix("#f5f5f5","#b0a0ff",.045),"light default new-tab gradient stays nearly neutral");
+Check(BrowserPalette.NewTabGradient(new BrowserAppearance{Tint="#ff0000"}).End!=darkGradient.End&&BrowserPalette.NewTabGradient(new BrowserAppearance{GlassEnabled=true}).End==darkGradient.End,"gradient follows tint independently of glass");
+Check(new[]{"","0","00","007"}.All(x=>!SpacePin.Valid(x))&&SpacePin.Valid("0074"),"PIN completion only on fourth valid digit");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,8),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,9),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try
