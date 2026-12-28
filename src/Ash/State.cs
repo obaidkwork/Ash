@@ -31,6 +31,8 @@ public class BrowserState
     public Guid ActiveWorkspace { get; set; }
     public bool SidebarOpen { get; set; }
     public BrowserAppearance Appearance {get;set;} = new();
+    public bool PasswordSavingEnabled {get;set;}=true;
+    public List<Visit> History {get;set;}=[];
     public List<Shortcut> Shortcuts { get; set; } = [new() { Title="Google", Url="https://www.google.com/" },new(){Title="YouTube",Url="https://www.youtube.com/"},new(){Title="Gmail",Url="https://mail.google.com/"},new(){Title="GitHub",Url="https://github.com/"}];
     public List<Shortcut> Bookmarks { get; set; } = [];
     public void Normalize()
@@ -62,6 +64,7 @@ public class BrowserState
                 if (!Address.IsWeb(t.Url)) { t.Url = ""; t.Title = "New tab"; }
                 else t.Title = ValidTitle(t.Title, t.Url);
                 if (!t.GroupId.HasValue || !groupIds.Contains(t.GroupId.Value)) t.GroupId = null;
+                if(!t.Pinned)t.AutoStart=false;
             }
             if (w.Tabs.Count == 0)
             {
@@ -72,6 +75,8 @@ public class BrowserState
             if (!w.Tabs.Any(t => t.Id == w.ActiveTab)) w.ActiveTab = w.Tabs[0].Id;
         }
         if (!Workspaces.Any(w => w.Id == ActiveWorkspace)) ActiveWorkspace = Workspaces[0].Id;
+        History ??= [];History=History.Where(v=>v!=null&&workspaceIds.Contains(v.SpaceId)&&Address.IsWeb(v.Url)&&v.Url.Length<=8192).OrderByDescending(v=>v.Time).Take(BrowsingHistory.Limit).ToList();
+        foreach(var v in History){if(v.Id==Guid.Empty)v.Id=Guid.NewGuid();v.Title=BrowsingHistory.Title(v.Title,v.Url);}
         Shortcuts ??= []; Bookmarks ??= [];
         Shortcuts.RemoveAll(s => s is null || (s.Children == null && !Address.IsWeb(s.Url)));
         foreach (var s in Shortcuts)
@@ -100,11 +105,12 @@ public class Workspace
 {
     public Guid Id { get; set; }=Guid.NewGuid(); public string Name { get; set; }="Personal";
     public string Color {get;set;}="#61538b"; public string Icon {get;set;}="briefcase";
+    public SpacePin? Pin {get;set;}
     public List<BrowserTab> Tabs {get;set;}=[new()]; public List<TabGroup> Groups {get;set;}=[]; public Guid ActiveTab {get;set;}
 }
 public class BrowserTab
 {
-    public Guid Id {get;set;}=Guid.NewGuid(); public string Title {get;set;}="New tab"; public string Url {get;set;}=""; public Guid? GroupId {get;set;}
+    public Guid Id {get;set;}=Guid.NewGuid(); public string Title {get;set;}="New tab"; public string Url {get;set;}=""; public Guid? GroupId {get;set;} public bool Pinned {get;set;} public bool AutoStart {get;set;}
 }
 public class TabGroup { public Guid Id {get;set;}=Guid.NewGuid(); public string Name {get;set;}="Group"; public bool Collapsed {get;set;} public string Color {get;set;}=""; public string Icon {get;set;}="dot"; }
 public class Shortcut { public string Title {get;set;}="Site"; public string Url {get;set;}=""; public List<Shortcut>? Children {get;set;} }

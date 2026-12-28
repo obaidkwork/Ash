@@ -160,7 +160,7 @@ try{
 }finally{Directory.Delete(appearanceDir,true);}
 Check(BrowserPalette.Color("#27292e",new())=="#27292e"&&BrowserPalette.Color("#393646",new())=="#393646","approved Dark chrome palette unchanged");
 Check(BrowserPalette.Color("#27292e",new(){Theme="Light"})=="#f9f9fb","Light chrome color");
-Check(BrowserPalette.Color("#27292e",new(){Theme="Glass"}).StartsWith("#bd")&&BrowserPalette.Color("#30333a",new(){Theme="Glass"}).StartsWith("#ad"),"Glass toolbar and shelf have actual translucent alpha");
+Check(BrowserPalette.Color("#27292e",new(){Theme="Glass"}).StartsWith("#a9")&&BrowserPalette.Color("#30333a",new(){Theme="Glass"}).StartsWith("#94"),"Glass toolbar and shelf have actual translucent alpha");
 Check(BrowserPalette.Color("#393646",new(){Tint="#ff0000"})!=BrowserPalette.Color("#393646",new(){Tint="#00ff00"}),"changing tint recolors active treatments");
 foreach(var mode in new[]{"Dark","Light","Glass"}){
  foreach(var tintHex in AppearanceCatalog.Colors.Select(c=>c.Color).Concat(new[]{"#000000","#ffffff"})){
@@ -171,13 +171,48 @@ foreach(var mode in new[]{"Dark","Light","Glass"}){
  }
 }
 Check(true,"all preset and extreme custom tints preserve text contrast");
+// Space locking and lazy startup semantics.
+Check(SpacePin.Valid("0074")&&!SpacePin.Valid("123")&&!SpacePin.Valid("12a4")&&!SpacePin.Valid("１２３４"),"PIN accepts exactly four ASCII digits, preserves leading zero");
+var pin=SpacePin.Create("0074");var secondPin=SpacePin.Create("0074");
+Check(pin.Verify("0074")&&!pin.Verify("0075")&&!pin.Verify(null),"salted PIN correct/wrong verification");
+Check(pin.Salt!=secondPin.Salt&&pin.Hash!=secondPin.Hash&&!JsonSerializer.Serialize(pin).Contains("\"0074\""),"unique salts, no raw PIN stored");
+Check(!new SpacePin{Salt="broken",Hash="broken"}.Verify("0074"),"malformed PIN fails closed");
+var attempts=new PinAttempts();var now=DateTimeOffset.UtcNow;
+Check(!attempts.Try(pin,"1111",now)&&!attempts.Try(pin,"2222",now)&&!attempts.Try(pin,"3333",now),"failed PIN attempts rate limited");
+Check(attempts.Remaining(now).TotalSeconds==30&&!attempts.Try(pin,"0074",now),"correct PIN cannot bypass cooldown");
+Check(attempts.Try(pin,"0074",now.AddSeconds(31))&&attempts.Remaining(now.AddSeconds(31))==TimeSpan.Zero,"unlock succeeds after cooldown");
+var features=new BrowserState();features.Normalize();var personal=features.Workspaces[0];
+var protectedSpace=new Workspace{Name="Protected",Pin=pin,Tabs=[new(){Url="https://example.net/",Pinned=true,AutoStart=true},new(){Url="https://example.com/",Pinned=false,AutoStart=true},new(){Url="https://example.org/",Pinned=true,AutoStart=false}]};features.Workspaces.Add(protectedSpace);features.Normalize();
+Check(!protectedSpace.Tabs[1].AutoStart,"unpinned tabs cannot auto-start");
+Check(!SpaceLaunch.AutoTabs(protectedSpace,false).Any()&&SpaceLaunch.AutoTabs(protectedSpace,true).Single()==protectedSpace.Tabs[0],"only auto-start pins of opened unlocked Space are eligible");
+Check(!SpaceLaunch.AutoTabs(personal,true).Any(),"inactive Space pins cannot join another Space's launch plan");
+BrowsingHistory.Record(features.History,personal.Id,"https://example.org/","Public",now,false);
+BrowsingHistory.Record(features.History,personal.Id,"https://example.org/","Updated",now.AddSeconds(1),false);
+BrowsingHistory.Record(features.History,protectedSpace.Id,"https://example.net/","Protected tab",now.AddSeconds(2),false);
+BrowsingHistory.Record(features.History,personal.Id,"https://private.example/","Private",now.AddSeconds(3),true);
+BrowsingHistory.Record(features.History,personal.Id,"file:///secret","Bad",now.AddSeconds(3),false);
+Check(features.History.Count==2&&features.History[1].Title=="Updated","normal history deduplicates immediate repeats and excludes private and nonweb");
+Check(BrowsingHistory.Visible(features,personal.Id,true).Single().SpaceId==personal.Id,"locked Space visits hidden from other spaces");
+Check(BrowsingHistory.Visible(features,protectedSpace.Id,false).Single().SpaceId==personal.Id,"locked active Space does not reveal visits before PIN");
+Check(BrowsingHistory.Visible(features,protectedSpace.Id,true).Count()==2,"unlock makes protected history available");
+BrowsingHistory.UpdateTitle(features.History,protectedSpace.Id,"https://example.net/","Actual page title");
+Check(features.History[0].Title=="Actual page title","history follows final title");
+var historyLimit=new List<Visit>();for(int i=0;i<BrowsingHistory.Limit+5;i++)BrowsingHistory.Record(historyLimit,personal.Id,$"https://example.org/{i}","Visit",now.AddSeconds(i),false);
+Check(historyLimit.Count==BrowsingHistory.Limit&&historyLimit[0].Url.EndsWith((BrowsingHistory.Limit+4).ToString()),"history is bounded, newest first");
+var featureDir=Path.Combine(Path.GetTempPath(),"ash-features-"+Guid.NewGuid().ToString("N"));
+try{
+ var featureStore=new StateStore(featureDir);features.PasswordSavingEnabled=false;features.ActiveWorkspace=personal.Id;featureStore.Save(features);
+ var back=featureStore.Load();var locked=back.Workspaces.Single(w=>w.Name=="Protected");
+ Check(locked.Pin!=null&&locked.Pin.Verify("0074")&&locked.Tabs[0].Pinned&&locked.Tabs[0].AutoStart&&back.History.Count==2&&!back.PasswordSavingEnabled,"PIN, pins, visits and password preference round trip");
+ Check(!File.ReadAllText(featureStore.PathName).Contains("private.example"),"private visit never persisted");
+}finally{Directory.Delete(featureDir,true);}
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,6),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,7),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try
