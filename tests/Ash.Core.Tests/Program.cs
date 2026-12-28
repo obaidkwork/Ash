@@ -277,13 +277,32 @@ var privateState=new BrowserState();privateState.Normalize();Check(privateState.
 var downloadRoundTrip=JsonSerializer.Deserialize<BrowserState>(JsonSerializer.Serialize(ds))!;downloadRoundTrip.Normalize();
 Check(downloadRoundTrip.DownloadHistory.Count==8&&downloadRoundTrip.DownloadHistory.Any(d=>d.SpaceId==secretSpace.Id&&d.Phase==DownloadPhase.Interrupted),"download history persists and stale native operations are not shown as running");
 ExtensionManifestChecks.Run(Check);
+var setupFlow=new SetupFlow(false);
+Check(setupFlow.Stage==SetupStage.Ready&&setupFlow.PrimaryLabel=="Install"&&setupFlow.ShowCancel&&!setupFlow.ShowOpenAsh,"setup starts ready and does not install on load");
+Check(!setupFlow.ShouldOpenAsh(true)&&setupFlow.TryBegin()&&setupFlow.Busy&&!setupFlow.ShowCancel&&!setupFlow.TryBegin(),"explicit Install begins once; no launch while busy");
+setupFlow.Finish(false);
+Check(setupFlow.PrimaryLabel=="Retry"&&setupFlow.ShowCancel&&!setupFlow.ShouldOpenAsh(true),"failure offers retry without open checkbox");
+Check(setupFlow.TryBegin(),"explicit retry re-enters installation");setupFlow.Finish(true);
+Check(setupFlow.PrimaryLabel=="Done"&&setupFlow.ShowOpenAsh&&!setupFlow.ShowCancel&&!setupFlow.TryBegin(),"successful install offers Done and Open Ash only");
+Check(!setupFlow.ShouldOpenAsh(false)&&setupFlow.ShouldOpenAsh(true),"Done honors checkbox selection");
+var uninstallFlow=new SetupFlow(true);
+Check(uninstallFlow.PrimaryLabel=="Uninstall"&&uninstallFlow.TryBegin(),"uninstaller still waits for explicit action");uninstallFlow.Finish(true);
+Check(uninstallFlow.PrimaryLabel=="Done"&&!uninstallFlow.ShowOpenAsh&&!uninstallFlow.ShouldOpenAsh(true),"uninstaller never launches Ash");
+Check(PinnedTabLayout.Normalize(2,1)==(2,1)&&PinnedTabLayout.Normalize(3,2)==(3,2),"horizontal bento sizes accepted");
+var horizontalPins=new[]{new BrowserTab{Pinned=true,PinWidth=3,PinHeight=2},new BrowserTab{Pinned=true,PinWidth=2,PinHeight=1},new BrowserTab{Pinned=true,PinWidth=1,PinHeight=2}};
+var horizontalPacked=PinnedTabLayout.Pack(horizontalPins);
+Check(horizontalPacked[0] is {Width:3,Height:2,Column:0,Row:0}&&horizontalPacked[1] is {Width:2,Height:1,Row:2}&&horizontalPacked[2] is {Width:1,Height:2,Column:3,Row:0},"horizontal bento tiles pack without overlap");
+var lockSpace=new Workspace();var liveTab=lockSpace.Tabs[0];lockSpace.ActiveTab=liveTab.Id;
+Check(SpaceLaunch.OwnsLiveView(lockSpace,liveTab,false)&&!SpaceLaunch.CanStartView(lockSpace,liveTab,false,true)&&!SpaceLaunch.IsViewVisible(lockSpace.ActiveTab,liveTab.Id,true),"lock retains ownership but blocks new view and hides page");
+Check(SpaceLaunch.CanStartView(lockSpace,liveTab,false,false)&&SpaceLaunch.IsViewVisible(lockSpace.ActiveTab,liveTab.Id,false),"unlock restores selected existing view visibility");
+Check(!SpaceLaunch.OwnsLiveView(new Workspace(),liveTab,false)&&!SpaceLaunch.OwnsLiveView(lockSpace,liveTab,true),"other Space or closed window does not own retained view");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,10),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,11),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

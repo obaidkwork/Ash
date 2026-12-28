@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.11
+# Ash — developer preview 0.1.12
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -14,13 +14,22 @@ These are approved design concepts, not screenshots of a tested Windows build.
 
 ## Try the Windows preview
 
-1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt. The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut.
-2. Open Ash from Start. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
+1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt, then click **Install** (or Cancel without changing files). The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut. On success, leave **Open Ash** checked and click **Done** to launch through the normal Windows desktop, or uncheck it to finish without launching.
+2. Open Ash from Start if you did not launch it from setup. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
 3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
-4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts.
+4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.12
+
+- Installer opens after the Windows admin prompt with **Install** and **Cancel**; installation no longer begins on window load.
+- On successful installation, **Open Ash** is checked by default above **Done**. Uncheck to exit without opening. Launch uses the interactive, unelevated Windows Explorer desktop to avoid running a browser with the installer’s administrative identity; if that is unavailable, open from Start instead.
+- Retry after a failed installation and explicit uninstaller confirmation remain in place. The matte design and hairline progress bar are unchanged.
+- Locking the currently open Space preserves its live WebView instances and page state, instead of reloading on unlock. The entire browser stays hidden and disabled until PIN entry; switching away or closing still disposes those views. Hidden pages may continue running, as this is a UI lock, not an encrypted profile.
+- Pinned bento tiles now also support **2×1** and **3×2** (six total sizes).
+- 180 automated checks passed; native Windows installation, browser launch, lock-state preservation and upgrade validation still pending.
 
 ## What’s new in 0.1.11
 
@@ -157,7 +166,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 167 passed, covering bento packing and reorder, bookmark/shortcut folder moves, download history, extension manifest review, menu fitting, new-tab tint gradient, material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 180 passed, covering setup confirmation and completion states, lock view ownership/visibility, horizontal bento sizes, bento packing and reorder, bookmark/shortcut folder moves, download history, extension manifest review, menu fitting, new-tab tint gradient, material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

@@ -79,6 +79,12 @@ public static class BrowsingHistory
 
 public static class SpaceLaunch
 {
+    // Lock is a visibility/input gate for the current open Space, not a view lifetime
+    // boundary. Switching Space or closing the window changes the epoch and destroys views.
+    public static bool OwnsLiveView(Workspace space,BrowserTab tab,bool closing)=>!closing&&space.Tabs.Contains(tab);
+    public static bool CanStartView(Workspace space,BrowserTab tab,bool closing,bool locked)=>!locked&&OwnsLiveView(space,tab,closing);
+    public static bool IsViewVisible(Guid selected,Guid tab,bool locked)=>!locked&&selected==tab;
+
     // A Space only holds active WebViews while attached to a window; automatic pins
     // load when that Space is opened (including the selected Space at browser startup).
     public static IEnumerable<BrowserTab> AutoTabs(Workspace space,bool unlocked)

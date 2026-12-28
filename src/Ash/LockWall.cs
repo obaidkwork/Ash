@@ -8,7 +8,7 @@ using System.Windows.Shapes;
 namespace Ash;
 
 // Capture an extremely low-resolution color mosaic of the current browser only.
-// Text/images cannot be recovered from the mosaic, and real views are disposed while locked.
+// Text/images cannot be recovered from the mosaic, and real views stay hidden and retain their session while this Space owns the window.
 // Startup or a switch into another locked Space never captures that Space's hidden pages.
 internal sealed class LockWall:Grid
 {

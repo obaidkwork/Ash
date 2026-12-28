@@ -63,7 +63,7 @@ public static class SetupApp
                 try{using var p=Process.GetProcessById(parent);if(p.ProcessName=="Ash-Uninstall"&&!p.WaitForExit(60000))throw new IOException("The previous uninstaller is still closing. Please retry.");}catch(ArgumentException){}
                 app.Exit+=(_,_)=>{MoveFileEx(Environment.ProcessPath!,null,4);MoveFileEx(dir,null,4);};
             }
-            var win=new SetupWindow(Removing,p=>Run(p,updaterPid));app.Run(win);
+            var win=new SetupWindow(Removing,InstallDir,p=>Run(p,updaterPid),()=>InstalledBrowserLaunch.Open(InstallDir,ProgramFiles));app.Run(win);
             if(locked)mutex.ReleaseMutex();
         }
         catch(Exception ex){MessageBox.Show(ex.Message,"Ash setup",MessageBoxButton.OK,MessageBoxImage.Error);}
@@ -183,42 +183,79 @@ public static class SetupApp
 
 internal sealed class SetupWindow:Window
 {
-    readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),cancel=new();bool busy;
+    readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),cancel=new();
+    readonly CheckBox openAsh=new(){Content="Open Ash",IsChecked=true,Visibility=Visibility.Collapsed,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12),Cursor=System.Windows.Input.Cursors.Hand};
+    readonly SetupFlow flow;readonly string installDirectory;readonly Action launch;
     readonly bool removing;readonly Action<IProgress<(double Value,string Text)>> operation;
     static Brush B(string value)=>(Brush)new BrushConverter().ConvertFromString(value)!;
-    public SetupWindow(bool removing,Action<IProgress<(double Value,string Text)>> operation)
+    public SetupWindow(bool removing,string installDirectory,Action<IProgress<(double Value,string Text)>> operation,Action launch)
     {
-        this.removing=removing;this.operation=operation;
+        this.removing=removing;this.operation=operation;this.installDirectory=installDirectory;this.launch=launch;flow=new SetupFlow(removing);
         Title=removing?"Uninstall Ash":"Ash Setup";Width=500;Height=310;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;WindowStyle=WindowStyle.None;
         Background=B("#202020");Foreground=B("#efefef");FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
-        var root=new Grid{ClipToBounds=true};root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3)});Content=root;
-        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,10);root.Children.Add(frame);
-        var central=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(22,0,22,22)};
+        var root=new Grid{ClipToBounds=true};root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3)});Content=root;
+        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};Grid.SetRowSpan(frame,3);Panel.SetZIndex(frame,10);root.Children.Add(frame);
+        var central=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(22,18,22,6)};
         central.Children.Add(new Image{Source=AshBrand.Icon,Width=66,Height=66,Margin=new Thickness(0,0,0,12)});
         central.Children.Add(new TextBlock{Text="Ash",FontSize=28,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,Foreground=Foreground});
-        status.Text=removing?"Uninstall Ash?":"Installing Ash…";status.Foreground=B("#d5d6de");status.TextAlignment=TextAlignment.Center;status.FontSize=13;status.Margin=new Thickness(0,14,0,0);central.Children.Add(status);
-        detail.Text=removing?"Browsing data and preferences will be kept.":"C:\\Program Files\\Ash";detail.TextAlignment=TextAlignment.Center;detail.TextWrapping=TextWrapping.Wrap;detail.MaxWidth=430;detail.FontSize=11;detail.Foreground=B("#9396a5");detail.Margin=new Thickness(0,7,0,0);central.Children.Add(detail);root.Children.Add(central);
-        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,18)};
-        StyleButton(primary);StyleButton(cancel);primary.Content=removing?"Uninstall":"Done";cancel.Content="Cancel";primary.Margin=new Thickness(0,0,8,0);buttons.Children.Add(primary);buttons.Children.Add(cancel);root.Children.Add(buttons);
-        primary.Click+=(_,_)=>{if(!busy&&(primary.Content?.ToString()=="Uninstall"||primary.Content?.ToString()=="Retry"))Begin();else Close();};cancel.Click+=(_,_)=>Close();
-        var close=new Button{Content="×",Width=30,Height=30,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,6,0)};StyleButton(close);close.Width=30;close.Height=30;close.Background=Brushes.Transparent;close.Click+=(_,_)=>{if(!busy)Close();};root.Children.Add(close);
-        root.MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is System.Windows.Controls.Primitives.ButtonBase)return;try{DragMove();}catch(InvalidOperationException){}};
-        track.Background=B("#393b43");fill.Background=B("#b0a0ff");fill.HorizontalAlignment=HorizontalAlignment.Left;fill.Width=0;track.Child=fill;Grid.SetRow(track,1);root.Children.Add(track);
-        Closing+=(_,e)=>{if(busy)e.Cancel=true;};
-        if(!removing){primary.Visibility=Visibility.Collapsed;cancel.Visibility=Visibility.Collapsed;Loaded+=(_,_)=>Begin();}
+        status.Text=removing?"Uninstall Ash?":"Ready to install Ash";status.Foreground=B("#d5d6de");status.TextAlignment=TextAlignment.Center;status.FontSize=13;status.Margin=new Thickness(0,14,0,0);central.Children.Add(status);
+        detail.Text=removing?"Browsing data and preferences will be kept.":"Install location: "+installDirectory;detail.TextAlignment=TextAlignment.Center;detail.TextWrapping=TextWrapping.Wrap;detail.MaxWidth=430;detail.FontSize=11;detail.Foreground=B("#9396a5");detail.Margin=new Thickness(0,7,0,0);central.Children.Add(detail);root.Children.Add(central);
+        var footer=new StackPanel{HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,0,0,18)};
+        Grid.SetRow(footer,1);root.Children.Add(footer);
+        openAsh.Foreground=Foreground;openAsh.FocusVisualStyle=null;StyleCheckBox(openAsh);footer.Children.Add(openAsh);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+        footer.Children.Add(buttons);
+        StyleButton(primary);StyleButton(cancel);primary.Background=B("#393646");primary.Margin=new Thickness(0,0,8,0);buttons.Children.Add(primary);buttons.Children.Add(cancel);
+        primary.Click+=(_,_)=>{
+            if(flow.Stage==SetupStage.Complete)
+            {
+                if(flow.ShouldOpenAsh(openAsh.IsChecked==true))
+                {
+                    try{launch();}
+                    catch(Exception){openAsh.IsChecked=false;detail.Text="Ash is installed. Windows could not open it without administrator privileges. Open Ash manually from Start.";return;}
+                }
+                Close();
+            }
+            else Begin();
+        };
+        cancel.Click+=(_,_)=>Close();
+        var close=new Button{Content="×",Width=30,Height=30,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,6,0)};StyleButton(close);close.Width=30;close.Height=30;close.Background=Brushes.Transparent;close.Click+=(_,_)=>{if(!flow.Busy)Close();};root.Children.Add(close);
+        central.MouseLeftButtonDown+=(_,e)=>{try{DragMove();}catch(InvalidOperationException){}};
+        track.Background=B("#393b43");fill.Background=B("#b0a0ff");fill.HorizontalAlignment=HorizontalAlignment.Left;fill.Width=0;track.Child=fill;Grid.SetRow(track,2);root.Children.Add(track);
+        Closing+=(_,e)=>{if(flow.Busy)e.Cancel=true;};
+        RefreshActions();
     }
     static void StyleButton(Button b)
     {
         b.Background=B("#30323a");b.Foreground=B("#efeff5");b.Width=104;b.Height=32;b.BorderThickness=new Thickness(0);b.FontSize=12;b.Cursor=System.Windows.Input.Cursors.Hand;
         var t=new ControlTemplate(typeof(Button));var border=new FrameworkElementFactory(typeof(Border));border.Name="Surface";border.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));border.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});var cp=new FrameworkElementFactory(typeof(ContentPresenter));cp.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);cp.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(cp);t.VisualTree=border;var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,B("#424550"),"Surface"));t.Triggers.Add(hover);b.Template=t;
     }
+    static void StyleCheckBox(CheckBox box)
+    {
+        var template=new ControlTemplate(typeof(CheckBox));var row=new FrameworkElementFactory(typeof(StackPanel));row.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+        var check=new FrameworkElementFactory(typeof(Border));check.Name="Box";check.SetValue(Border.WidthProperty,18d);check.SetValue(Border.HeightProperty,18d);check.SetValue(Border.CornerRadiusProperty,new CornerRadius(4));check.SetValue(Border.BackgroundProperty,B("#30323a"));check.SetValue(Border.BorderBrushProperty,B("#686b76"));check.SetValue(Border.BorderThicknessProperty,new Thickness(1));check.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,9,0));check.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        var tick=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));tick.Name="Tick";tick.SetValue(System.Windows.Shapes.Path.DataProperty,Geometry.Parse("M4 9 L7.5 12.5 L14 5.5"));tick.SetValue(System.Windows.Shapes.Path.StrokeProperty,B("#202020"));tick.SetValue(System.Windows.Shapes.Path.StrokeThicknessProperty,2d);tick.SetValue(UIElement.VisibilityProperty,Visibility.Collapsed);check.AppendChild(tick);row.AppendChild(check);
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);label.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);row.AppendChild(label);template.VisualTree=row;
+        var active=new Trigger{Property=System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,Value=true};active.Setters.Add(new Setter(Border.BackgroundProperty,B("#b0a0ff"),"Box"));active.Setters.Add(new Setter(Border.BorderBrushProperty,B("#b0a0ff"),"Box"));active.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Visible,"Tick"));template.Triggers.Add(active);
+        var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BorderBrushProperty,B("#e5dbff"),"Box"));template.Triggers.Add(hover);
+        var focus=new Trigger{Property=UIElement.IsKeyboardFocusedProperty,Value=true};focus.Setters.Add(new Setter(Border.BorderBrushProperty,B("#f5f5f5"),"Box"));template.Triggers.Add(focus);box.Template=template;
+    }
+    void RefreshActions()
+    {
+        primary.Content=flow.PrimaryLabel;primary.Visibility=flow.Busy?Visibility.Collapsed:Visibility.Visible;
+        cancel.Content=flow.Stage==SetupStage.Ready?"Cancel":"Close";cancel.Visibility=flow.ShowCancel?Visibility.Visible:Visibility.Collapsed;
+        openAsh.Visibility=flow.ShowOpenAsh?Visibility.Visible:Visibility.Collapsed;
+        primary.Margin=flow.ShowCancel?new Thickness(0,0,8,0):new Thickness(0);
+    }
     async void Begin()
     {
-        if(busy)return;busy=true;fill.Background=B("#b0a0ff");fill.Width=0;bool success=false;primary.Visibility=Visibility.Collapsed;cancel.Visibility=Visibility.Collapsed;detail.Text=removing?"Keeping your browsing data.":"Installing to "+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Ash");
-        var progress=new Progress<(double Value,string Text)>(p=>{fill.Width=Math.Max(0,track.ActualWidth*p.Value/100);status.Text=p.Text;});
-        try{await Task.Run(()=>operation(progress));success=true;status.Text=removing?"Ash has been uninstalled.":"Ash is installed.";detail.Text=removing?"Your browsing data is unchanged.":"Open Ash from the Start menu.";fill.Width=track.ActualWidth;}
+        if(!flow.TryBegin())return;
+        fill.Background=B("#b0a0ff");fill.Width=0;bool success=false;RefreshActions();
+        status.Text=removing?"Uninstalling Ash…":"Installing Ash…";detail.Text=removing?"Keeping your browsing data.":"Installing to "+installDirectory;
+        var progress=new Progress<(double Value,string Text)>(p=>{if(flow.Busy){fill.Width=Math.Max(0,track.ActualWidth*p.Value/100);status.Text=p.Text;}});
+        try{await Task.Run(()=>operation(progress));success=true;status.Text=removing?"Ash has been uninstalled.":"Ash is installed.";detail.Text=removing?"Your browsing data is unchanged.":"Installation completed successfully.";fill.Width=track.ActualWidth;}
         catch(Exception ex){status.Text=removing?"Uninstall could not finish.":"Setup could not finish.";detail.Text=ex.Message;fill.Background=B("#e58b8b");}
-        finally{busy=false;primary.Content=success?"Done":"Retry";primary.Visibility=Visibility.Visible;cancel.Content="Close";cancel.Visibility=success?Visibility.Collapsed:Visibility.Visible;}
+        finally{flow.Finish(success);RefreshActions();}
     }
 }

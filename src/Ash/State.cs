@@ -112,7 +112,7 @@ public static class PinnedTabLayout
 {
     public const int Side=4;
     public static (int Width,int Height) Normalize(int width,int height)
-        => (width,height) is (1,1) or (2,2) or (1,2) or (2,3) ? (width,height) : (2,2);
+        => (width,height) is (1,1) or (2,2) or (1,2) or (2,3) or (2,1) or (3,2) ? (width,height) : (2,2);
     public record Placement(BrowserTab Tab,int Page,int Column,int Row,int Width,int Height);
     public static List<Placement> Pack(IEnumerable<BrowserTab> tabs)
     {

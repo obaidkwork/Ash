@@ -315,7 +315,7 @@ public sealed partial class MainWindow : Window
         {
             cm.Items.Add(Item(tab.AutoStart?"Disable auto-start":"Start when Space opens",()=>{tab.AutoStart=!tab.AutoStart;if(tab.AutoStart&&Address.IsWeb(tab.Url))_ = EnsureView(tab);RenderTabs();QueueSave();},null,"play"));
             cm.Items.Add(AshVisuals.Divider());
-            foreach(var size in new[]{(1,1),(2,2),(1,2),(2,3)})
+            foreach(var size in new[]{(1,1),(2,1),(1,2),(2,2),(2,3),(3,2)})
             {
                 var (width,height)=size;
                 var selected=tab.PinWidth==width&&tab.PinHeight==height;
@@ -351,14 +351,15 @@ public sealed partial class MainWindow : Window
         var selected=tab.Id==Active.Id;
         var tile=new Border{Margin=new Thickness(2.5),Padding=new Thickness(width==1?7:10),CornerRadius=new CornerRadius(10),Background=selected?Selected:Card,Cursor=Cursors.Hand,ClipToBounds=true};
         var body=new Grid();tile.Child=body;
-        var inner=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-        double iconSize=width==1?22:36;
+        bool horizontal=height==1&&width>1;
+        var inner=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Orientation=horizontal?Orientation.Horizontal:Orientation.Vertical};
+        double iconSize=width==1||height==1?22:36;
         FrameworkElement icon=string.IsNullOrEmpty(tab.Url)?Glyph("newtab",Muted,iconSize):SiteIcon(tab.Url,iconSize,false,tab.Id);
         inner.Children.Add(icon);
-        if(height>1)
+        if(height>1||horizontal)
         {
-            var label=Label(tab.Title,width==1?9:11,selected?Text:Muted,FontWeights.Medium,true);
-            label.Margin=new Thickness(0,8,0,0);label.MaxWidth=width*55-20;label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;inner.Children.Add(label);
+            var label=Label(tab.Title,width==1||horizontal?9:11,selected?Text:Muted,FontWeights.Medium,true);
+            label.Margin=horizontal?new Thickness(7,0,0,0):new Thickness(0,8,0,0);label.MaxWidth=horizontal?width*55-56:width*55-25;label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;inner.Children.Add(label);
         }
         body.Children.Add(inner);
         if(tab.AutoStart){var pin=Glyph("pin",Accent,10);pin.HorizontalAlignment=HorizontalAlignment.Right;pin.VerticalAlignment=VerticalAlignment.Top;body.Children.Add(pin);}
@@ -497,7 +498,7 @@ public sealed partial class MainWindow : Window
         {
             var left=attempts.Remaining(now);lockOverlay.Error(left>TimeSpan.Zero?$"Try again in {Math.Ceiling(left.TotalSeconds)} seconds.":"Incorrect PIN.");return;
         }
-        lockedSpace=false;RefreshDownloadBadge();lockOverlay.HideWall();chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;AshVisuals.Appear(chromeRoot,0);
+        lockedSpace=false;RestoreLockedViews();RefreshDownloadBadge();lockOverlay.HideWall();chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;AshVisuals.Appear(chromeRoot,0);
         BuildSidebar();RenderShortcuts();await ActivateSpace();
     }
     void SetSpacePin()
@@ -515,8 +516,32 @@ public sealed partial class MainWindow : Window
     void LockCurrent()
     {
         if(isPrivate||Work.Pin==null||lockedSpace)return;
-        // Capture only a tiny color mosaic before disposing the actual pages.
-        DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;UnloadViews();BuildSidebar();RefreshChrome(true);Save();
+        // Keep the actual WebView instances, history, scroll, forms and media alive.
+        // This Space still owns the current window. Its pages are hidden and cannot
+        // receive interaction until PIN verification; switching/closing still disposes.
+        DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;
+        chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
+        tabPreviews.Clear();HideTabPreview();ConcealLockedViews();RefreshDownloadBadge();
+        BuildSidebar();RefreshChrome(true);Save();
+    }
+    void ConcealLockedViews()
+    {
+        foreach(var view in views.Values)
+        {
+            view.Visibility=Visibility.Collapsed;
+            if(view.CoreWebView2 is CoreWebView2 core)
+                try{core.Settings.AreDefaultScriptDialogsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+        }
+    }
+    void RestoreLockedViews()
+    {
+        foreach(var (id,view) in views)
+        {
+            if(view.CoreWebView2 is CoreWebView2 core)
+                try{core.Settings.AreDefaultScriptDialogsEnabled=true;core.Settings.AreDefaultContextMenusEnabled=true;}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+            // Restore the existing control, never Navigate or reload it.
+            view.Visibility=SpaceLaunch.IsViewVisible(Work.ActiveTab,id,false)?Visibility.Visible:Visibility.Collapsed;
+        }
     }
     void UnloadViews()
     {
@@ -531,14 +556,15 @@ public sealed partial class MainWindow : Window
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
     void CloseTab(BrowserTab tab){if(lockedSpace)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);tabPreviews.Remove(tab.Id);if(views.Remove(tab.Id,out var v)){pageViews.Children.Remove(v);v.Dispose();}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=w.Tabs[Math.Min(idx,w.Tabs.Count-1)].Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}}
-    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)pair.Value.Visibility=pair.Key==tab.Id?Visibility.Visible:Visibility.Collapsed;RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);}
+    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)pair.Value.Visibility=SpaceLaunch.IsViewVisible(tab.Id,pair.Key,lockedSpace)?Visibility.Visible:Visibility.Collapsed;RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);}
     async Task EnsureView(BrowserTab tab)
     {
         if(!Exists(tab))return;
         if(initializing.TryGetValue(tab.Id,out var ongoing)){await ongoing;return;}if(views.ContainsKey(tab.Id))return;
         var task=CreateView(tab,viewEpoch);initializing[tab.Id]=task;try{await task;}finally{if(initializing.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,task))initializing.Remove(tab.Id);}
     }
-    bool Exists(BrowserTab tab)=>!closing&&!lockedSpace&&Work.Tabs.Contains(tab);
+    bool OwnsLiveView(BrowserTab tab)=>SpaceLaunch.OwnsLiveView(Work,tab,closing);
+    bool Exists(BrowserTab tab)=>SpaceLaunch.CanStartView(Work,tab,closing,lockedSpace);
     async Task CreateView(BrowserTab tab,int epoch)
     {
         WebView2CompositionControl? view=null;
@@ -546,26 +572,29 @@ public sealed partial class MainWindow : Window
         {
             environmentTask??=CoreWebView2Environment.CreateAsync(userDataFolder:webDataDirectory,options:new CoreWebView2EnvironmentOptions{ScrollBarStyle=CoreWebView2ScrollbarStyle.FluentOverlay,AreBrowserExtensionsEnabled=!isPrivate});environment=await environmentTask;
             if(!Exists(tab)||epoch!=viewEpoch)return;
-            view=new WebView2CompositionControl{Visibility=Active.Id==tab.Id?Visibility.Visible:Visibility.Collapsed};views[tab.Id]=view;pageViews.Children.Add(view);
+            view=new WebView2CompositionControl{Visibility=SpaceLaunch.IsViewVisible(Work.ActiveTab,tab.Id,lockedSpace)?Visibility.Visible:Visibility.Collapsed};views[tab.Id]=view;pageViews.Children.Add(view);
             var options=environment.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=isPrivate;
-            await view.EnsureCoreWebView2Async(environment,options);if(!Exists(tab)||epoch!=viewEpoch||!views.TryGetValue(tab.Id,out var registered)||registered!=view)return;
+            await view.EnsureCoreWebView2Async(environment,options);if(!OwnsLiveView(tab)||epoch!=viewEpoch||!views.TryGetValue(tab.Id,out var registered)||registered!=view)return;
             var core=view.CoreWebView2;
             // Never open a private page if the runtime failed to provide the designated isolated mode.
             if(core.Profile.IsInPrivateModeEnabled!=isPrivate)throw new InvalidOperationException("The requested browsing mode could not be initialized.");
             core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;
+            core.Settings.AreDefaultScriptDialogsEnabled=!lockedSpace;core.Settings.AreDefaultContextMenusEnabled=!lockedSpace;
+            core.ScriptDialogOpening+=(_,_)=>{ /* Hidden pages cannot open script dialogs; no Accept call. */ };
+            core.BasicAuthenticationRequested+=(_,e)=>{if(lockedSpace)e.Cancel=true;};
             core.Profile.PreferredColorScheme=state.Appearance.Theme=="Light"?CoreWebView2PreferredColorScheme.Light:CoreWebView2PreferredColorScheme.Dark;
             core.Profile.IsPasswordAutosaveEnabled=!isPrivate&&state.PasswordSavingEnabled;
             if(isPrivate)core.Profile.IsGeneralAutofillEnabled=false;
             var space=activeWorkspace;
-            bool Current()=>Exists(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
-            core.DownloadStarting+=(_,e)=>{if(!Current()){e.Cancel=true;return;}e.Handled=true;downloads.Track(space,e.DownloadOperation);};
-            core.NavigationStarting+=(_,e)=>{if(!Current()||!Address.IsWeb(e.Uri)){e.Cancel=true;return;}secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();QueueSave();};
-            core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(Active.Id==tab.Id)RefreshAddress();QueueSave();}};
-            core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);RenderTabs();if(Active.Id==tab.Id)RefreshTitle();QueueSave();};
-            core.HistoryChanged+=(_,_)=>{if(Current()&&Active.Id==tab.Id)RefreshNavigation();};
-            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();QueueSave();if(e.IsSuccess){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id)_ = CaptureTabPreview(tab);}};
+            bool Current()=>OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
+            core.DownloadStarting+=(_,e)=>{if(!Current()||lockedSpace){e.Cancel=true;return;}e.Handled=true;downloads.Track(space,e.DownloadOperation);};
+            core.NavigationStarting+=(_,e)=>{if(!Current()||!Address.IsWeb(e.Uri)){e.Cancel=true;return;}secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();}QueueSave();};
+            core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(!lockedSpace&&Active.Id==tab.Id)RefreshAddress();QueueSave();}};
+            core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);if(!lockedSpace){RenderTabs();if(Active.Id==tab.Id)RefreshTitle();}QueueSave();};
+            core.HistoryChanged+=(_,_)=>{if(Current()&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
+            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();}QueueSave();if(e.IsSuccess&&!lockedSpace){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id)_ = CaptureTabPreview(tab);}};
             core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
-            core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Current()&&e.IsUserInitiated&&Address.IsWeb(e.Uri)){var target=e.Uri;Dispatcher.BeginInvoke(new Action(()=>{if(Current()&&Active.Id==tab.Id)_ = AddTab(target);}));}};
+            core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Current()&&!lockedSpace&&e.IsUserInitiated&&Address.IsWeb(e.Uri)){var target=e.Uri;Dispatcher.BeginInvoke(new Action(()=>{if(Current()&&!lockedSpace&&Active.Id==tab.Id)_ = AddTab(target);}));}};
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
             core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
@@ -574,12 +603,12 @@ public sealed partial class MainWindow : Window
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(!Current())return;
                     secureNavigations.Remove(tab.Id);errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
-                    if(Active.Id==tab.Id)RefreshChrome(false);
+                    if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
                 }));
             };
-            if(Address.IsWeb(tab.Url))core.Navigate(tab.Url);if(Active.Id==tab.Id)RefreshChrome(false);
+            if(Address.IsWeb(tab.Url))core.Navigate(tab.Url);if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
         }
-        catch(Exception ex){if(!Exists(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);pageViews.Children.Remove(view);view.Dispose();}environmentTask=null;errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(Active.Id==tab.Id)RefreshChrome(false);}
+        catch(Exception ex){if(!OwnsLiveView(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);pageViews.Children.Remove(view);view.Dispose();}environmentTask=null;errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);}
     }
     async Task CaptureFavicon(BrowserTab tab,CoreWebView2 core,WebView2CompositionControl view,int epoch)
     {
@@ -657,7 +686,7 @@ public sealed partial class MainWindow : Window
     {
         if(lockedSpace)
         {
-            DismissMenu();shelf.Visibility=Visibility.Collapsed;newTab.Visibility=Visibility.Collapsed;error.Visibility=Visibility.Collapsed;
+            ConcealLockedViews();DismissMenu();shelf.Visibility=Visibility.Collapsed;newTab.Visibility=Visibility.Collapsed;error.Visibility=Visibility.Collapsed;
             RefreshAddress(true);RefreshTitle();RefreshNavigation();RenderTabs();chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
             shelfFrost.SetEnabled(false);toolbarFrost.SetEnabled(false);
             lockOverlay.ShowSpace(Work.Name,state.Appearance);return;
