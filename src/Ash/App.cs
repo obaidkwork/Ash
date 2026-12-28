@@ -12,6 +12,7 @@ public static class App
         var app = new Application { ShutdownMode = ShutdownMode.OnLastWindowClose };
         try {
         app.Resources[typeof(System.Windows.Controls.Button)]=AshVisuals.ButtonStyle();
+        app.Resources[typeof(System.Windows.Controls.TextBox)]=AshVisuals.TextFieldStyle();
         app.Resources[typeof(System.Windows.Controls.ToolTip)]=AshVisuals.TooltipStyle();
         app.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=AshVisuals.ThinScrollbars();
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AshBrowser");

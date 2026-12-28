@@ -33,8 +33,8 @@ public static class BrowserPalette
         bool light=appearance.Theme=="Light";
         string basis=light?"#f5f5f5":"#202020";
         string tint=BrowserAppearance.ValidTint(appearance.Tint)?appearance.Tint:"#b0a0ff";
-        // Almost neutral: at most 4.5% tint on light and 6% on dark.
-        return (basis,Mix(basis,tint,.018),Mix(basis,tint,light?.045:.06));
+        // Visible, restrained diagonal tint; the base corner preserves the exact theme.
+        return (basis,Mix(basis,tint,.065),Mix(basis,tint,light?.13:.18));
     }
     public static double Contrast(string a,string b)
     {

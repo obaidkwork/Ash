@@ -91,8 +91,8 @@ internal sealed class HistoryWindow:AshDialog
         rows.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(0,0,0,3)));
         var row=new ControlTemplate(typeof(ListBoxItem));
         var border=new FrameworkElementFactory(typeof(Border));border.Name="Row";
-        border.SetValue(Border.BackgroundProperty,Brushes.Transparent);border.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));
-        var content=new FrameworkElementFactory(typeof(ContentPresenter));content.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);border.AppendChild(content);row.VisualTree=border;
+        border.SetValue(Border.BackgroundProperty,Brushes.Transparent);border.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
+        var content=new FrameworkElementFactory(typeof(ContentPresenter));content.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);var rowHost=new FrameworkElementFactory(typeof(Grid));rowHost.AppendChild(AshVisuals.Interaction());rowHost.AppendChild(content);border.AppendChild(rowHost);row.VisualTree=border;
         var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#3b3e46")),"Row"));row.Triggers.Add(hover);
         var selected=new Trigger{Property=ListBoxItem.IsSelectedProperty,Value=true};selected.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#393646")),"Row"));row.Triggers.Add(selected);
         rows.Setters.Add(new Setter(Control.TemplateProperty,row));list.ItemContainerStyle=rows;
@@ -119,7 +119,7 @@ internal sealed class PasswordWindow:AshDialog
     public PasswordWindow(Window owner,CoreWebView2Profile profile,bool enabled):base(owner,"Password saver","Powered by the Chromium profile",440,385)
     {
         SavingEnabled=enabled;
-        Body.Children.Add(new TextBlock{Text="Ash uses WebView2's built-in password saving and autofill. When enabled, websites may trigger the browser's Save Password prompt. Ash does not read or keep plaintext passwords.",Foreground=B("#bbbeca"),TextWrapping=TextWrapping.Wrap,LineHeight=18,Margin=new Thickness(0,0,0,14)});
+        Body.Children.Add(new TextBlock{Text="Ash uses WebView2's built-in password saving and autofill. After a supported website sign-in, Chromium offers to save or update the password. Choose Save or Never on that prompt. Private windows never offer to save passwords. Ash does not read or keep plaintext passwords.",Foreground=B("#bbbeca"),TextWrapping=TextWrapping.Wrap,LineHeight=18,Margin=new Thickness(0,0,0,14)});
         var toggle=new CheckBox{Content="Offer to save passwords",IsChecked=enabled,Foreground=B("#efeff5"),Template=ToggleTemplate(),FocusVisualStyle=AshVisuals.KeyboardCue,Cursor=Cursors.Hand};
         toggle.Checked+=(_,_)=>SavingEnabled=true;toggle.Unchecked+=(_,_)=>SavingEnabled=false;Body.Children.Add(Card(toggle,12));
         var status=new TextBlock{Foreground=B("#9396a5"),TextWrapping=TextWrapping.Wrap,MinHeight=28,Margin=new Thickness(0,10,0,0)};Body.Children.Add(status);
@@ -135,10 +135,11 @@ internal sealed class PasswordWindow:AshDialog
     static ControlTemplate ToggleTemplate()
     {
         var template=new ControlTemplate(typeof(CheckBox));
+        var switchHost=new FrameworkElementFactory(typeof(Grid));switchHost.AppendChild(AshVisuals.Interaction());
         var row=new FrameworkElementFactory(typeof(DockPanel));row.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var track=new FrameworkElementFactory(typeof(Border));track.Name="Track";track.SetValue(DockPanel.DockProperty,Dock.Right);track.SetValue(FrameworkElement.WidthProperty,36d);track.SetValue(FrameworkElement.HeightProperty,20d);track.SetValue(Border.CornerRadiusProperty,new CornerRadius(10));track.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#3b3e46"));track.SetResourceReference(Border.BorderBrushProperty,AshTheme.Resource("#42454e"));track.SetValue(Border.BorderThicknessProperty,new Thickness(1));
         var thumb=new FrameworkElementFactory(typeof(Border));thumb.Name="Thumb";thumb.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);thumb.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);thumb.SetValue(FrameworkElement.WidthProperty,12d);thumb.SetValue(FrameworkElement.HeightProperty,12d);thumb.SetValue(FrameworkElement.MarginProperty,new Thickness(3,0,3,0));thumb.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#bbbeca"));thumb.SetValue(Border.CornerRadiusProperty,new CornerRadius(6));track.AppendChild(thumb);row.AppendChild(track);
-        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);label.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);row.AppendChild(label);template.VisualTree=row;
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);label.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);row.AppendChild(label);switchHost.AppendChild(row);template.VisualTree=switchHost;
         var active=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#393646")),"Track"));active.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Track"));active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Thumb"));active.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right,"Thumb"));template.Triggers.Add(active);
         return template;
     }

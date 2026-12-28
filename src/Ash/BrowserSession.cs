@@ -9,11 +9,12 @@ internal sealed class BrowserSession
     public string Directory {get;}
     public StateStore Store {get;}
     public BrowserState State {get;}
+    public DownloadTracker Downloads {get;}
     readonly List<MainWindow> windows=[];
     readonly Dictionary<Guid,PinAttempts> pinAttempts=[];
     public BrowserSession(string directory)
     {
-        Directory=directory;Store=new StateStore(directory);State=Store.Load();
+        Directory=directory;Store=new StateStore(directory);State=Store.Load();Downloads=new DownloadTracker(State);
         AshTheme.Apply(State.Appearance);
         CleanupClosedPrivateFolders();
     }

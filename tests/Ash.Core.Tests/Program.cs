@@ -34,6 +34,18 @@ for(int width=180;width<=780;width++)for(int n=0;n<=30;n++){
  if(layout.Width>width||layout.VisibleCount>n||layout.Overflow!=(layout.VisibleCount<n))throw new Exception("Dock layout invariant failed");
 }
 Check(true,"18,631 dock size/count combinations preserve width and overflow access");
+var shortcutsTree=new List<Shortcut>{new(){Title="First",Url="https://first.example/"},new(){Title="Folder",Children=[]},new(){Title="Last",Url="https://last.example/"}};
+var firstShortcut=shortcutsTree[0];var shortcutFolder=shortcutsTree[1];var lastShortcut=shortcutsTree[2];
+Check(ShortcutTree.Move(shortcutsTree,lastShortcut,firstShortcut,ShortcutDrop.Before)&&shortcutsTree.SequenceEqual(new[]{lastShortcut,firstShortcut,shortcutFolder}),"drag shortcut before another reorders without replacing it");
+Check(ShortcutTree.Move(shortcutsTree,firstShortcut,shortcutFolder,ShortcutDrop.Inside)&&shortcutFolder.Children!.Single()==firstShortcut&&shortcutsTree.Count==2,"drag shortcut onto folder preserves item");
+Check(!ShortcutTree.Move(shortcutsTree,shortcutFolder,firstShortcut,ShortcutDrop.Before)&&!ShortcutTree.Move(shortcutsTree,shortcutFolder,shortcutFolder,ShortcutDrop.Inside),"reject nested or self-containing folders");
+Check(!ShortcutTree.Move(shortcutsTree,new Shortcut(),shortcutFolder,ShortcutDrop.Inside),"reject external drag payloads");
+Check(ShortcutTree.Move(shortcutsTree,lastShortcut,firstShortcut,ShortcutDrop.After)&&shortcutFolder.Children!.SequenceEqual(new[]{firstShortcut,lastShortcut}),"reorder folder contents");
+Check(ShortcutTree.Move(shortcutsTree,firstShortcut,null,ShortcutDrop.End)&&shortcutsTree.Last()==firstShortcut,"drag child back to root");
+Check(ShortcutTree.Sites(shortcutsTree).SequenceEqual(new[]{lastShortcut,firstShortcut}),"find bookmark URLs inside folders too");
+var treeState=new BrowserState{Bookmarks=shortcutsTree};treeState.Normalize();
+var treeRestored=JsonSerializer.Deserialize<BrowserState>(JsonSerializer.Serialize(treeState))!;treeRestored.Normalize();
+Check(treeRestored.Bookmarks[0].Children!.Single().Url=="https://last.example/"&&treeRestored.Bookmarks[1].Url=="https://first.example/","bookmark folders and drag order persist through session round trip");
 var v=new Version(0,1,4);
 string Hash=new string('a',64);
 object Asset(Version ver,string? url=null,string? hash=null,string? name=null,long size=123)=>new {name=name??UpdateCatalog.AssetName(ver),state="uploaded",browser_download_url=url??UpdateCatalog.DownloadUrl(ver),size,digest=hash??"sha256:"+Hash};
@@ -223,17 +235,55 @@ Check(MenuPointerGeometry.PreferAbove(true,806,12,18)&&!MenuPointerGeometry.Pref
 Check(!MenuPointerGeometry.PreferAbove(true,32,400,12)&&MenuPointerGeometry.PreferAbove(false,400,32,12),"menu uses other side if preferred side has no usable room");
 var darkGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Dark",Tint="#b0a0ff"});
 var lightGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Light",Tint="#b0a0ff"});
-Check(darkGradient.Start=="#202020"&&darkGradient.End==BrowserPalette.Mix("#202020","#b0a0ff",.06),"dark default new-tab gradient stays nearly neutral");
-Check(lightGradient.Start=="#f5f5f5"&&lightGradient.End==BrowserPalette.Mix("#f5f5f5","#b0a0ff",.045),"light default new-tab gradient stays nearly neutral");
+Check(darkGradient.Start=="#202020"&&darkGradient.End==BrowserPalette.Mix("#202020","#b0a0ff",.18),"dark default new-tab gradient shows a restrained tint");
+Check(lightGradient.Start=="#f5f5f5"&&lightGradient.End==BrowserPalette.Mix("#f5f5f5","#b0a0ff",.13),"light default new-tab gradient shows a restrained tint");
+Check(darkGradient.Middle==BrowserPalette.Mix("#202020","#b0a0ff",.065)&&lightGradient.Middle==BrowserPalette.Mix("#f5f5f5","#b0a0ff",.065),"gradient tint is visible across the middle, not only at the far corner");
+Check(new[]{"#ffffff","#000000","#ff0000","#00ffff","#b0a0ff"}.All(t=>{
+    var d=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Dark",Tint=t});
+    var l=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Light",Tint=t});
+    return BrowserPalette.Contrast(d.End,"#efefef")>=4.5&&BrowserPalette.Contrast(l.End,"#202020")>=4.5;
+}),"default gradient maintains greeting contrast even for strong user tints");
 Check(BrowserPalette.NewTabGradient(new BrowserAppearance{Tint="#ff0000"}).End!=darkGradient.End&&BrowserPalette.NewTabGradient(new BrowserAppearance{GlassEnabled=true}).End==darkGradient.End,"gradient follows tint independently of glass");
 Check(new[]{"","0","00","007"}.All(x=>!SpacePin.Valid(x))&&SpacePin.Valid("0074"),"PIN completion only on fourth valid digit");
+// Bento uses exact four-by-four occupancy with overflow sheets, preserving every pinned tab.
+var pins=new[]{new BrowserTab{Pinned=true},new BrowserTab{Pinned=true,PinWidth=1,PinHeight=1},new BrowserTab{Pinned=true,PinWidth=1,PinHeight=2},new BrowserTab{Pinned=true,PinWidth=2,PinHeight=3},new BrowserTab{Pinned=true,PinWidth=2,PinHeight=3},new BrowserTab{Pinned=false}};
+var packed=PinnedTabLayout.Pack(pins);
+Check(packed.Count==5&&packed[0] is {Page:0,Column:0,Row:0,Width:2,Height:2},"legacy and new pinned tabs default to 2x2");
+Check(packed[1] is {Page:0,Column:2,Row:0,Width:1,Height:1}&&packed[2] is {Page:0,Column:3,Row:0,Width:1,Height:2},"mixed bento dimensions occupy available cells");
+var occupied=new HashSet<(int Page,int Col,int Row)>();
+foreach(var tile in packed)for(int col=tile.Column;col<tile.Column+tile.Width;col++)for(int row=tile.Row;row<tile.Row+tile.Height;row++)
+ if(col>=4||row>=4||!occupied.Add((tile.Page,col,row)))throw new Exception("Pinned bento overlap or overflow");
+Check(packed.Any(p=>p.Page>0),"4x4 grid overflow creates another accessible sheet without overlap");
+Check(PinnedTabLayout.Normalize(3,4)==(2,2)&&PinnedTabLayout.Normalize(2,3)==(2,3),"invalid serialized pin sizes normalize");
+var organized=new Workspace{Tabs=[..pins],Groups=[new TabGroup{Collapsed=true}]};organized.ActiveTab=pins[0].Id;
+Check(TabOrganization.Move(organized,pins[0],true,null,pins[2],true)&&organized.Tabs.IndexOf(pins[0])==organized.Tabs.IndexOf(pins[2])+1&&organized.ActiveTab==pins[0].Id,"pinned drag reorders without changing active identity");
+var g1=organized.Groups[0];Check(TabOrganization.Move(organized,pins[0],false,g1.Id)&&!pins[0].Pinned&&!pins[0].AutoStart&&pins[0].GroupId==g1.Id&&!g1.Collapsed,"drop pinned tab into collapsed group opens group and removes auto-start");
+Check(TabOrganization.Move(organized,pins[0],false,null,pins[5])&&pins[0].GroupId==null&&organized.Tabs.IndexOf(pins[0])<organized.Tabs.IndexOf(pins[5]),"drop into ungrouped rows reorders and ungroups");
+Check(TabOrganization.Move(organized,pins[0],true,null)&&pins[0].AutoStart&&pins[0].Pinned&&!TabOrganization.Move(organized,pins[0],false,Guid.NewGuid()),"pin from ungrouped and reject unknown group");
+Check(!TabOrganization.Move(organized,new BrowserTab(),true,null)&&!TabOrganization.Move(organized,pins[0],true,null,pins[0]),"drag cannot move external tab or onto itself");
+var layoutState=new BrowserState{Workspaces=[organized]};pins[0].PinHeight=3;pins[0].PinWidth=2;
+var roundTrip=JsonSerializer.Deserialize<BrowserState>(JsonSerializer.Serialize(layoutState))!;roundTrip.Normalize();
+Check(roundTrip.Workspaces[0].Tabs.Single(t=>t.Id==pins[0].Id) is {PinWidth:2,PinHeight:3},"pinned dimensions survive persisted session");
+// Download history is ordered, bounded in the dropdown only, and filtered by Space access.
+var ds=new BrowserState();ds.Normalize();var visibleSpace=ds.Workspaces[0];
+var secretSpace=new Workspace{Name="Locked",Pin=SpacePin.Create("1234")};ds.Workspaces.Add(secretSpace);
+var nowDownload=DateTimeOffset.UtcNow;
+for(int i=0;i<7;i++)ds.DownloadHistory.Add(new(){SpaceId=visibleSpace.Id,Started=nowDownload.AddSeconds(i),FileName=$"{i}.txt",Phase=DownloadPhase.Completed});
+ds.DownloadHistory.Add(new(){SpaceId=secretSpace.Id,Started=nowDownload.AddHours(1),FileName="secret.txt",Phase=DownloadPhase.Downloading});
+var downloadVisible=DownloadHistory.Visible(ds,visibleSpace.Id,true).ToList();
+Check(downloadVisible.Count==7&&DownloadHistory.Recent(downloadVisible).Select(d=>d.FileName).SequenceEqual(new[]{"6.txt","5.txt","4.txt","3.txt","2.txt"}),"download dropdown shows latest five, full history retains all");
+Check(!downloadVisible.Any(d=>d.SpaceId==secretSpace.Id)&&DownloadHistory.Visible(ds,secretSpace.Id,true).Count()==8,"other locked Space downloads hidden until current Space unlock");
+var privateState=new BrowserState();privateState.Normalize();Check(privateState.DownloadHistory.Count==0&&ds.DownloadHistory.Count==8,"private window starts with an isolated empty download history");
+var downloadRoundTrip=JsonSerializer.Deserialize<BrowserState>(JsonSerializer.Serialize(ds))!;downloadRoundTrip.Normalize();
+Check(downloadRoundTrip.DownloadHistory.Count==8&&downloadRoundTrip.DownloadHistory.Any(d=>d.SpaceId==secretSpace.Id&&d.Phase==DownloadPhase.Interrupted),"download history persists and stale native operations are not shown as running");
+ExtensionManifestChecks.Run(Check);
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,9),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,10),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

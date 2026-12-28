@@ -33,6 +33,7 @@ public class BrowserState
     public BrowserAppearance Appearance {get;set;} = new();
     public bool PasswordSavingEnabled {get;set;}=true;
     public List<Visit> History {get;set;}=[];
+    public List<DownloadRecord> DownloadHistory {get;set;}=[];
     public List<Shortcut> Shortcuts { get; set; } = [new() { Title="Google", Url="https://www.google.com/" },new(){Title="YouTube",Url="https://www.youtube.com/"},new(){Title="Gmail",Url="https://mail.google.com/"},new(){Title="GitHub",Url="https://github.com/"}];
     public List<Shortcut> Bookmarks { get; set; } = [];
     public void Normalize()
@@ -65,6 +66,7 @@ public class BrowserState
                 else t.Title = ValidTitle(t.Title, t.Url);
                 if (!t.GroupId.HasValue || !groupIds.Contains(t.GroupId.Value)) t.GroupId = null;
                 if(!t.Pinned)t.AutoStart=false;
+                (t.PinWidth,t.PinHeight)=PinnedTabLayout.Normalize(t.PinWidth,t.PinHeight);
             }
             if (w.Tabs.Count == 0)
             {
@@ -77,18 +79,10 @@ public class BrowserState
         if (!Workspaces.Any(w => w.Id == ActiveWorkspace)) ActiveWorkspace = Workspaces[0].Id;
         History ??= [];History=History.Where(v=>v!=null&&workspaceIds.Contains(v.SpaceId)&&Address.IsWeb(v.Url)&&v.Url.Length<=8192).OrderByDescending(v=>v.Time).Take(BrowsingHistory.Limit).ToList();
         foreach(var v in History){if(v.Id==Guid.Empty)v.Id=Guid.NewGuid();v.Title=BrowsingHistory.Title(v.Title,v.Url);}
+        DownloadHistory=Ash.DownloadHistory.Restore(DownloadHistory,workspaceIds);
         Shortcuts ??= []; Bookmarks ??= [];
-        Shortcuts.RemoveAll(s => s is null || (s.Children == null && !Address.IsWeb(s.Url)));
-        foreach (var s in Shortcuts)
-        {
-            s.Title = ValidTitle(s.Title, s.Children == null ? s.Url : "Folder");
-            if (s.Children == null) continue;
-            s.Url = "";
-            s.Children.RemoveAll(c => c is null || c.Children != null || !Address.IsWeb(c.Url));
-            foreach (var c in s.Children) c.Title = ValidTitle(c.Title, c.Url);
-        }
-        Bookmarks.RemoveAll(s => s is null || s.Children != null || !Address.IsWeb(s.Url));
-        foreach (var s in Bookmarks) s.Title = ValidTitle(s.Title, s.Url);
+        ShortcutTree.Normalize(Shortcuts);
+        ShortcutTree.Normalize(Bookmarks);
     }
 
     static string ValidTitle(string? value, string fallback)
@@ -110,7 +104,62 @@ public class Workspace
 }
 public class BrowserTab
 {
-    public Guid Id {get;set;}=Guid.NewGuid(); public string Title {get;set;}="New tab"; public string Url {get;set;}=""; public Guid? GroupId {get;set;} public bool Pinned {get;set;} public bool AutoStart {get;set;}
+    public Guid Id {get;set;}=Guid.NewGuid(); public string Title {get;set;}="New tab"; public string Url {get;set;}=""; public Guid? GroupId {get;set;} public bool Pinned {get;set;} public bool AutoStart {get;set;} public int PinWidth {get;set;}=2; public int PinHeight {get;set;}=2;
+}
+// Width and height are cells, not device pixels. Each bento sheet is four by four;
+// additional sheets preserve access if the pinned set exceeds a single grid.
+public static class PinnedTabLayout
+{
+    public const int Side=4;
+    public static (int Width,int Height) Normalize(int width,int height)
+        => (width,height) is (1,1) or (2,2) or (1,2) or (2,3) ? (width,height) : (2,2);
+    public record Placement(BrowserTab Tab,int Page,int Column,int Row,int Width,int Height);
+    public static List<Placement> Pack(IEnumerable<BrowserTab> tabs)
+    {
+        List<Placement> result=[];
+        var pages=new List<bool[,]>();
+        foreach(var tab in tabs.Where(t=>t.Pinned))
+        {
+            var (width,height)=Normalize(tab.PinWidth,tab.PinHeight);
+            for(int page=0;;page++)
+            {
+                if(page==pages.Count)pages.Add(new bool[Side,Side]);
+                var grid=pages[page];
+                bool placed=false;
+                for(int row=0;row<=Side-height&&!placed;row++)
+                for(int col=0;col<=Side-width&&!placed;col++)
+                {
+                    bool free=true;
+                    for(int y=row;y<row+height;y++)
+                    for(int x=col;x<col+width;x++)free &= !grid[y,x];
+                    if(!free)continue;
+                    for(int y=row;y<row+height;y++)
+                    for(int x=col;x<col+width;x++)grid[y,x]=true;
+                    result.Add(new(tab,page,col,row,width,height));placed=true;
+                }
+                if(placed)break;
+            }
+        }
+        return result;
+    }
+}
+public static class TabOrganization
+{
+    // A drag moves the existing object: IDs, selection, history and live view stay intact.
+    public static bool Move(Workspace space,BrowserTab source,bool pinned,Guid? groupId,BrowserTab? target=null,bool after=false)
+    {
+        if(!space.Tabs.Contains(source)||ReferenceEquals(source,target))return false;
+        if(groupId.HasValue&&!space.Groups.Any(g=>g.Id==groupId))return false;
+        if(target!=null&&(!space.Tabs.Contains(target)||target.Pinned!=pinned||(!pinned&&target.GroupId!=groupId)))return false;
+        if(pinned){if(!source.Pinned)source.AutoStart=true;source.Pinned=true;source.GroupId=null;}
+        else {source.Pinned=false;source.AutoStart=false;source.GroupId=groupId;}
+        space.Tabs.Remove(source);
+        int index=target!=null?space.Tabs.IndexOf(target)+(after?1:0):space.Tabs.FindLastIndex(t=>t.Pinned==pinned&&(pinned||t.GroupId==groupId))+1;
+        if(target==null&&index==0)index=space.Tabs.Count;
+        space.Tabs.Insert(index,source);
+        if(groupId.HasValue)space.Groups.First(g=>g.Id==groupId).Collapsed=false;
+        return true;
+    }
 }
 public class TabGroup { public Guid Id {get;set;}=Guid.NewGuid(); public string Name {get;set;}="Group"; public bool Collapsed {get;set;} public string Color {get;set;}=""; public string Icon {get;set;}="dot"; }
 public class Shortcut { public string Title {get;set;}="Site"; public string Url {get;set;}=""; public List<Shortcut>? Children {get;set;} }

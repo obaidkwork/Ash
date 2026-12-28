@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.10
+# Ash — developer preview 0.1.11
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -21,6 +21,18 @@ These are approved design concepts, not screenshots of a tested Windows build.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.11
+
+- More visible default tint gradient, pointer-local glow and expanding click ripples on Ash chrome controls, consistent subtle corner radii and padded surfaces. Motion follows Windows accessibility settings.
+- Pinned tabs form a four-column, four-row bento grid (additional sheets as needed). Right-click to resize to 1×1, 2×2, 1×2 or 2×3. Drag to reorder or move tabs to/from groups; pin, group and ungrouped sections are separated by dividers without redundant headings.
+- Drag shortcuts and bookmarks to reorder or drop on folders. The collection managers include hidden/overflow links and folder contents, with persistent ordering.
+- Hover tab tiles or rows for anchored, session-only page thumbnails. Unvisited tabs remain unloaded and show a placeholder; previews are cleared on Space change/lock.
+- Download dropdown displays the latest five. See all opens a dedicated searchable download history window with progress and cancel; normal metadata persists and private history stays isolated.
+- Space lock shows the approved logo at top left and a lock glyph above four PIN cells. The backdrop uses a deliberately obscured low-resolution color capture when locking the current Space; hidden pages are not kept running or loaded on a cold lock screen. Lock form / unlock transition animations respect reduced motion.
+- Extension manager loads locally unpacked Chromium extensions with manifest/permission review, enable/disable and remove. Browse Chrome Web Store and Edge Add-ons catalogs; direct store installation is **not supported by WebView2**, and extension APIs may differ from full Chrome/Edge. Private windows do not load extensions. [Microsoft API reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2profile.addbrowserextensionasync).
+- Native WebView2 Save/Update Password prompt after supported logins remains enabled by default; no credential interception.
+- 167 automated checks passed; Windows x64 cross-build. Native Windows interactions, extension execution and sign-in prompts need testing.
 
 ## What’s new in 0.1.10
 
@@ -86,7 +98,7 @@ This is an unsigned development preview, not a production release. Do not use it
 ## What’s new in 0.1.3
 
 - Responsive V9 shortcut dock: the exact 46×42 tiles, 22px spacing, 10px tile corners, 33px side insets and 94px shelf height. An empty dock contains only the add tile, and the width grows with shortcuts up to the original 656px width or the floating toolbar width, whichever is smaller. The last ellipsis tile contains overflow shortcuts and folders, including management actions.
-- Unified icon-anchored, rounded matte menus for downloads, extensions, toolbar, workspace, bookmarks, tab actions and shortcuts. Bottom-toolbar menus open above their own icons when space permits. The download panel lists actual current-session operations and progress; extension management remains unavailable.
+- Unified icon-anchored, rounded matte menus for downloads, extensions, toolbar, workspace, bookmarks, tab actions and shortcuts. Bottom-toolbar menus open above their own icons when space permits. At that release the download panel listed current-session operations and extension management was unavailable (both updated in 0.1.11).
 - Animated sidebar resizing, menu appearance, shortcut/page entry and subtle hover/press/focus states, respecting Windows animation preferences. Refined V9 icon paths, title/frame and address spacing, retaining the Pure logo.
 - 51 automated checks, including 18,631 responsive dock combinations. Native Windows visual, animation and download testing remains pending.
 
@@ -111,10 +123,10 @@ This is an unsigned development preview, not a production release. Do not use it
 - 246px collapsible sidebar (including the V9 page gap) which resizes the webpage area and shifts the floating toolbar. Tab groups, group collapse, per-tab close, and workspace creation/switching.
 - New-tab page only: centered logo and copy, responsive matte shortcut dock tucked behind the address bar, editable shortcut collection and shortcut folders.
 - Local session restore: URLs, active workspace/tab, groups, sidebar state, shortcuts and bookmarks. Browser cookies and web data use the WebView2 profile. Spaces organize tabs and **are not isolated browser profiles**. Private windows use separate InPrivate storage.
-- Session-local downloads menu with status and cancellation, backed by WebView2 operations; no persistent download-history manager yet.
+- Download history with status and cancellation, backed by WebView2 operations; the menu shows the latest five and See all opens the searchable manager.
 - HTTP/HTTPS navigation only; web messages/host objects disabled, custom external scheme launches and privileged site permission requests denied. WebView2's normal certificate validation remains in force.
 
-The app uses standard Chromium WebView2 and does not implement a new rendering engine. The extensions control explicitly identifies that extension management is not available yet. Camera/microphone/location and other privileged site permissions are disabled in the preview. Some popup-based sign-ins, media/DRM, and extensions may not work; WebView2 composition has known protected-media limitations. The current implementation does not provide Sync, separate persistent Space profiles, saved-password list/reveal/export or Chrome Web Store installation. Normal browsing includes local history and WebView2 password saving; private windows use separate InPrivate storage. Search queries entered in the address bar go to Google; direct URLs go to the requested website. No telemetry or cloud sync is added by Ash itself.
+The app uses standard Chromium WebView2 and does not implement a new rendering engine. The extensions control opens the locally unpacked extension manager and official store catalog links; WebView2 does not support direct store installation. Camera/microphone/location and other privileged site permissions are disabled in the preview. Some popup-based sign-ins, media/DRM, and extensions may not work; WebView2 composition has known protected-media limitations. The current implementation does not provide Sync, separate persistent Space profiles, saved-password list/reveal/export or direct Chrome Web Store/Edge Add-ons installation. Normal browsing includes local history and WebView2 password saving; private windows use separate InPrivate storage. Search queries entered in the address bar go to Google; direct URLs go to the requested website. No telemetry or cloud sync is added by Ash itself.
 
 ## Keyboard shortcuts
 
@@ -145,7 +157,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 133 passed, covering menu fitting, new-tab tint gradient, material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 167 passed, covering bento packing and reorder, bookmark/shortcut folder moves, download history, extension manifest review, menu fitting, new-tab tint gradient, material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

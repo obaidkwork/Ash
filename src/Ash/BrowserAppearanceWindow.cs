@@ -117,7 +117,7 @@ internal class AshDialog:Window
     }
     protected Button Button(string text,Action action,double width=106)
     {
-        var b=new Button{Content=text,Width=width,Height=34,Background=B("#30323a"),Foreground=B("#efeff5"),Template=AshVisuals.ButtonTemplate(7),Cursor=System.Windows.Input.Cursors.Hand,Margin=new Thickness(6,0,0,0),HorizontalContentAlignment=HorizontalAlignment.Center,Padding=new Thickness(8,0,8,0)};
+        var b=new Button{Content=text,Width=width,Height=34,Background=B("#30323a"),Foreground=B("#efeff5"),Template=AshVisuals.ButtonTemplate(8),Cursor=System.Windows.Input.Cursors.Hand,Margin=new Thickness(6,0,0,0),HorizontalContentAlignment=HorizontalAlignment.Center,Padding=new Thickness(8,0,8,0)};
         b.Click+=(_,_)=>action();return b;
     }
     protected void SetFooter(params Button[] buttons)
@@ -127,7 +127,7 @@ internal class AshDialog:Window
         footerHost.Visibility=buttons.Length>0?Visibility.Visible:Visibility.Collapsed;
     }
     protected static TextBlock Caption(string text)=>new(){Text=text,Foreground=B("#9396a5"),FontSize=10,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,8)};
-    protected static Border Card(UIElement child,double padding=12)=>new(){Background=B("#292c33"),CornerRadius=new CornerRadius(9),BorderBrush=B("#393b43"),BorderThickness=new Thickness(1),Padding=new Thickness(padding),Child=child};
+    protected static Border Card(UIElement child,double padding=12)=>new(){Background=B("#292c33"),CornerRadius=new CornerRadius(10),BorderBrush=B("#393b43"),BorderThickness=new Thickness(1),Padding=new Thickness(padding),Child=child};
     protected static TextBlock Detail(string text)=>new(){Text=text,FontSize=12,Foreground=B("#bbbeca"),TextWrapping=TextWrapping.Wrap,LineHeight=18};
 }
 internal sealed class AboutWindow:AshDialog
@@ -255,10 +255,11 @@ internal sealed class BrowserAppearanceWindow:AshDialog
     static ControlTemplate GlassSwitchTemplate()
     {
         var template=new ControlTemplate(typeof(CheckBox));
+        var switchHost=new FrameworkElementFactory(typeof(Grid));switchHost.AppendChild(AshVisuals.Interaction());
         var row=new FrameworkElementFactory(typeof(DockPanel));row.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var track=new FrameworkElementFactory(typeof(Border));track.Name="Track";track.SetValue(DockPanel.DockProperty,Dock.Right);track.SetValue(FrameworkElement.WidthProperty,38d);track.SetValue(FrameworkElement.HeightProperty,22d);track.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);track.SetValue(Border.CornerRadiusProperty,new CornerRadius(11));track.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#3b3e46"));track.SetResourceReference(Border.BorderBrushProperty,AshTheme.Resource("#42454e"));track.SetValue(Border.BorderThicknessProperty,new Thickness(1));
         var thumb=new FrameworkElementFactory(typeof(Border));thumb.Name="Thumb";thumb.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);thumb.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);thumb.SetValue(FrameworkElement.WidthProperty,14d);thumb.SetValue(FrameworkElement.HeightProperty,14d);thumb.SetValue(FrameworkElement.MarginProperty,new Thickness(3,0,3,0));thumb.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#bbbeca"));thumb.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));track.AppendChild(thumb);row.AppendChild(track);
-        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);label.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);row.AppendChild(label);template.VisualTree=row;
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);label.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);row.AppendChild(label);switchHost.AppendChild(row);template.VisualTree=switchHost;
         var active=new Trigger{Property=System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,Value=true};active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#393646")),"Track"));active.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Track"));active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Thumb"));active.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right,"Thumb"));template.Triggers.Add(active);
         return template;
     }
