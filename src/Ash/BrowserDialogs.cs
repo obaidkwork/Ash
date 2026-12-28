@@ -10,38 +10,36 @@ namespace Ash;
 
 internal sealed class SpacePinWindow:AshDialog
 {
-    readonly PasswordBox pin=new(), again=new();
+    readonly PinEntry pin=new("PIN"),again=new("Confirm PIN");
     readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,0),MinHeight=24};
     readonly bool create;
     public SpacePin? Result{get;private set;}
-    public SpacePinWindow(Window owner,string name,SpacePin? existing,PinAttempts attempts):base(owner,existing==null?"Set Space PIN":"Unlock Space",name,408,existing==null?427:370)
+    public SpacePinWindow(Window owner,string name,SpacePin? existing,PinAttempts attempts):base(owner,existing==null?"Set Space PIN":"Verify Space PIN",name,408,existing==null?466:382)
     {
         create=existing==null;
-        Body.Children.Add(Detail(create?"Choose a four-digit PIN to hide this Space's tabs until it is opened. This is a local UI lock, not encrypted browsing or a separate account.":"Enter the four-digit PIN to open this Space."));
-        Body.Children.Add(Caption("PIN"));Setup(pin);System.Windows.Automation.AutomationProperties.SetName(pin,"Four-digit PIN");Body.Children.Add(pin);
-        if(create){Body.Children.Add(Caption("CONFIRM PIN"));Setup(again);System.Windows.Automation.AutomationProperties.SetName(again,"Confirm four-digit PIN");Body.Children.Add(again);}
+        Body.Children.Add(Detail(create?"Choose four digits. This is a local UI lock, not encrypted browsing or a separate account.":"Enter the four-digit PIN to verify this Space."));
+        Body.Children.Add(Caption("PIN"));Body.Children.Add(pin);
+        if(create){Body.Children.Add(Caption("CONFIRM PIN"));Body.Children.Add(again);}
         message.Foreground=B("#bbbeca");Body.Children.Add(message);
         var cancel=Button("Cancel",()=>DialogResult=false);cancel.IsCancel=true;
-        var submit=Button(create?"Set PIN":"Unlock",()=>{
-            if(!SpacePin.Valid(pin.Password)){message.Text="Enter exactly four digits.";return;}
+        void Submit()
+        {
+            var entered=pin.Value;
+            if(!SpacePin.Valid(entered)){message.Text="Enter exactly four digits.";pin.FocusFirst();return;}
             if(create)
             {
-                if(pin.Password!=again.Password){message.Text="The PINs do not match.";again.Clear();again.Focus();return;}
-                Result=SpacePin.Create(pin.Password);pin.Clear();again.Clear();DialogResult=true;return;
+                if(entered!=again.Value){message.Text="The PINs do not match.";again.Clear();again.FocusFirst();return;}
+                Result=SpacePin.Create(entered);pin.Clear();again.Clear();DialogResult=true;return;
             }
             var now=DateTimeOffset.UtcNow;
-            if(attempts.Try(existing!,pin.Password,now)){pin.Clear();DialogResult=true;return;}
+            if(attempts.Try(existing!,entered,now)){pin.Clear();DialogResult=true;return;}
             var left=attempts.Remaining(now);
             message.Text=left>TimeSpan.Zero?$"Too many attempts. Try again in {Math.Ceiling(left.TotalSeconds)} seconds.":"Incorrect PIN.";
-            pin.Clear();pin.Focus();
-        });submit.IsDefault=true;submit.Background=B("#393646");SetFooter(cancel,submit);
-        Loaded+=(_,_)=>pin.Focus();
-    }
-    void Setup(PasswordBox box)
-    {
-        box.MaxLength=4;box.FontSize=22;box.HorizontalContentAlignment=HorizontalAlignment.Center;box.VerticalContentAlignment=VerticalAlignment.Center;
-        box.Height=42;box.Background=B("#17191f");box.Foreground=B("#efeff5");box.BorderBrush=B("#42454e");box.BorderThickness=new Thickness(1);
-        box.PreviewTextInput+=(_,e)=>e.Handled=e.Text.Any(c=>c<'0'||c>'9');
+            pin.Clear();pin.FocusFirst();
+        }
+        var submit=Button(create?"Set PIN":"Verify",Submit);submit.IsDefault=true;submit.Background=B("#393646");SetFooter(cancel,submit);
+        pin.SubmitRequested+=(_,_)=>{if(create)again.FocusFirst();else Submit();};again.SubmitRequested+=(_,_)=>Submit();
+        Loaded+=(_,_)=>pin.FocusFirst();
     }
 }
 

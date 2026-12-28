@@ -145,10 +145,10 @@ try{
  }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
 // Browser appearance is separate from Spaces' existing customization and JSON keys.
 var legacy=System.Text.Json.JsonSerializer.Deserialize<BrowserState>("{}")!;legacy.Normalize();
-Check(legacy.Appearance.Theme=="Dark"&&legacy.Appearance.Tint=="#b0a0ff"&&legacy.Appearance.Wallpaper=="","legacy session gets approved V9 dark defaults");
+Check(legacy.Appearance.Theme=="Dark"&&!legacy.Appearance.GlassEnabled&&legacy.Appearance.Tint=="#b0a0ff"&&legacy.Appearance.Wallpaper=="","legacy session gets approved V9 dark defaults");
 var custom=new BrowserAppearance{Theme="Glass",Tint="#AABBCC",Wallpaper=Guid.NewGuid().ToString("N")+".png"};custom.Normalize();
-Check(custom.Theme=="Glass"&&custom.Tint=="#aabbcc"&&BrowserAppearance.ValidWallpaper(custom.Wallpaper),"valid appearance normalized");
-var draft=custom.Copy();draft.Theme="Light";Check(custom.Theme=="Glass"&&draft.Theme=="Light","Cancel can discard detached appearance changes");
+Check(custom.Theme=="Dark"&&custom.GlassEnabled&&custom.Tint=="#aabbcc"&&BrowserAppearance.ValidWallpaper(custom.Wallpaper),"valid appearance normalized");
+var draft=custom.Copy();draft.Theme="Light";Check(custom.Theme=="Dark"&&custom.GlassEnabled&&draft.Theme=="Light"&&draft.GlassEnabled,"Cancel can discard detached appearance changes");
 foreach(var invalid in new[]{"../../profile.png","https://example.com/p.png","C:/secret.png","wallpaper.png","../"+Guid.NewGuid().ToString("N")+".png"})Check(!BrowserAppearance.ValidWallpaper(invalid),"reject non-managed wallpaper name "+invalid);
 var bad=new BrowserAppearance{Theme="Sepia",Tint="red",Wallpaper="../test.png"};bad.Normalize();
 Check(bad.Theme=="Dark"&&bad.Tint=="#b0a0ff"&&bad.Wallpaper=="","invalid appearance resets safely");
@@ -156,21 +156,21 @@ Check(!BrowserAppearance.ValidTint("#ABC")&&!BrowserAppearance.ValidTint("#ff000
 var appearanceDir=Path.Combine(Path.GetTempPath(),"ash-appearance-"+Guid.NewGuid().ToString("N"));
 try{
  var appearanceStore=new StateStore(appearanceDir);var browser=appearanceStore.Load();browser.Appearance=custom;browser.Workspaces[0].Name="Studio";appearanceStore.Save(browser);var loadedAppearance=appearanceStore.Load();
- Check(loadedAppearance.Appearance.Theme=="Glass"&&loadedAppearance.Appearance.Tint=="#aabbcc"&&loadedAppearance.Appearance.Wallpaper==custom.Wallpaper&&loadedAppearance.Workspaces[0].Name=="Studio","appearance persists with existing space data");
+ Check(loadedAppearance.Appearance.Theme=="Dark"&&loadedAppearance.Appearance.GlassEnabled&&loadedAppearance.Appearance.Tint=="#aabbcc"&&loadedAppearance.Appearance.Wallpaper==custom.Wallpaper&&loadedAppearance.Workspaces[0].Name=="Studio","appearance persists with existing space data");
 }finally{Directory.Delete(appearanceDir,true);}
-Check(BrowserPalette.Color("#27292e",new())=="#27292e"&&BrowserPalette.Color("#393646",new())=="#393646","approved Dark chrome palette unchanged");
-Check(BrowserPalette.Color("#27292e",new(){Theme="Light"})=="#f9f9fb","Light chrome color");
-Check(BrowserPalette.Color("#27292e",new(){Theme="Glass"}).StartsWith("#a9")&&BrowserPalette.Color("#30333a",new(){Theme="Glass"}).StartsWith("#94"),"Glass toolbar and shelf have actual translucent alpha");
+Check(BrowserPalette.Color("#212328",new())=="#202020"&&BrowserPalette.Color("#232730",new())=="#202020","required dark base exactly #202020");
+Check(BrowserPalette.Color("#212328",new(){Theme="Light"})=="#f5f5f5"&&BrowserPalette.Color("#232730",new(){Theme="Light"})=="#f5f5f5","required light base exactly #f5f5f5");
+Check(BrowserPalette.Color("#212328",new(){Theme="Light",GlassEnabled=true})=="#f5f5f5"&&BrowserPalette.Color("#212328",new(){Theme="Dark",GlassEnabled=true})=="#202020","glass is independent of base color");
+var lightGlass=new BrowserAppearance{Theme="Light",GlassEnabled=true};lightGlass.Normalize();Check(lightGlass.Theme=="Light"&&lightGlass.GlassEnabled,"Light + Glass stays selected");
+var copied=lightGlass.Copy();copied.GlassEnabled=false;Check(lightGlass.GlassEnabled&&!copied.GlassEnabled&&copied.Theme=="Light","material switch is independent and cancel-safe");
 Check(BrowserPalette.Color("#393646",new(){Tint="#ff0000"})!=BrowserPalette.Color("#393646",new(){Tint="#00ff00"}),"changing tint recolors active treatments");
-foreach(var mode in new[]{"Dark","Light","Glass"}){
+foreach(var mode in new[]{"Dark","Light"})foreach(bool glass in new[]{false,true}){
  foreach(var tintHex in AppearanceCatalog.Colors.Select(c=>c.Color).Concat(new[]{"#000000","#ffffff"})){
-  var pref=new BrowserAppearance{Theme=mode,Tint=tintHex};
-  var accent=BrowserPalette.Color("#b0a0ff",pref);
-  if(mode!="Dark"||tintHex!="#b0a0ff")
-    if(BrowserPalette.Contrast(accent,mode=="Light"?"#e7e8ed":"#27292e")<4.5)throw new Exception("Unreadable accent: "+mode+" "+tintHex);
+  var pref=new BrowserAppearance{Theme=mode,GlassEnabled=glass,Tint=tintHex};var accent=BrowserPalette.Color("#b0a0ff",pref);
+  if(BrowserPalette.Contrast(accent,mode=="Light"?"#f5f5f5":"#202020")<4.5)throw new Exception("Unreadable accent: "+mode+" "+tintHex);
  }
 }
-Check(true,"all preset and extreme custom tints preserve text contrast");
+Check(true,"all preset and extreme custom tints preserve contrast in both materials");
 // Space locking and lazy startup semantics.
 Check(SpacePin.Valid("0074")&&!SpacePin.Valid("123")&&!SpacePin.Valid("12a4")&&!SpacePin.Valid("１２３４"),"PIN accepts exactly four ASCII digits, preserves leading zero");
 var pin=SpacePin.Create("0074");var secondPin=SpacePin.Create("0074");
@@ -206,13 +206,23 @@ try{
  Check(locked.Pin!=null&&locked.Pin.Verify("0074")&&locked.Tabs[0].Pinned&&locked.Tabs[0].AutoStart&&back.History.Count==2&&!back.PasswordSavingEnabled,"PIN, pins, visits and password preference round trip");
  Check(!File.ReadAllText(featureStore.PathName).Contains("private.example"),"private visit never persisted");
 }finally{Directory.Delete(featureDir,true);}
+// Site-declared themed favicon selection, rejecting inert/invalid and unsupported SVG links.
+var baseSite=new Uri("https://example.test/sub/page");
+var iconsHtml="""<head><link rel="icon" href="/generic.ico"><link rel="icon" media="(prefers-color-scheme: dark)" href="/dark.png"><link rel="icon" media="(prefers-color-scheme: light)" href="/light.png"></head>""";
+Check(SiteIconDiscovery.Candidates(iconsHtml,baseSite,true).First().AbsolutePath=="/dark.png","dark favicon variant preferred");
+Check(SiteIconDiscovery.Candidates(iconsHtml,baseSite,false).First().AbsolutePath=="/light.png","light favicon variant preferred");
+Check(SiteIconDiscovery.Candidates("<link rel=icon href=/icon.ico>",baseSite,false).Single().AbsolutePath=="/icon.ico","generic unquoted icon parsed");
+Check(SiteIconDiscovery.Candidates("<head><base href='/assets/'><link rel='icon' href='a.png?x=1&amp;y=2#tag'></head>",baseSite,true).Single().AbsoluteUri=="https://example.test/assets/a.png?x=1&y=2","relative escaped URL and fragment handling");
+Check(SiteIconDiscovery.Candidates("<head><!-- <link rel='icon' href='/comment.ico'> --><script>let s='<link rel=icon href=/script.ico>';</script><link rel=icon href=/real.ico></head>",baseSite,true).Single().AbsolutePath=="/real.ico","ignore script/comment masquerading as icon");
+Check(!SiteIconDiscovery.Candidates("<link rel=icon href='file:///secrets'><link rel=icon href='https://user:pass@example.test/a.ico'><link rel=icon type='image/svg+xml' href='/vector.svg'>",baseSite,false).Any(),"unsafe scheme, credentials and unsupported SVG rejected by anonymous fetcher");
+Check(SiteIconDiscovery.Candidates("<link rel=icon href=/a.ico><link rel='shortcut icon' href=/a.ico>",baseSite,true).Count==1,"duplicate icon candidates coalesced");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,7),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,8),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

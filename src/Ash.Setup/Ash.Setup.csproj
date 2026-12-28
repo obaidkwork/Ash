@@ -6,13 +6,13 @@
     <AssemblyName Condition="'$(SetupMode)'=='Install'">Ash-Setup</AssemblyName>
     <AssemblyName Condition="'$(SetupMode)'=='Uninstall'">Ash-Uninstall</AssemblyName>
     <DefineConstants Condition="'$(SetupMode)'=='Uninstall'">$(DefineConstants);ASH_UNINSTALL</DefineConstants>
-    <Version>0.1.8</Version><Product>Ash Browser</Product>
+    <Version>0.1.9</Version><Product>Ash Browser</Product>
     <ApplicationIcon>../Ash/assets/Ash.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="../Ash/assets/Ash.png" Link="assets/Ash.png" />
+    <Compile Include="../Ash/AshBrand.cs" Link="AshBrand.cs" />
     <Resource Include="../Ash/assets/fonts/*.ttf" Link="assets/fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PayloadPath)" LogicalName="Ash.InstallPayload.zip" Condition="'$(SetupMode)'=='Install'" />
   </ItemGroup>

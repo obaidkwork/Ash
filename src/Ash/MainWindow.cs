@@ -26,8 +26,8 @@ public sealed class MainWindow : Window
     Guid activeWorkspace;bool lockedSpace,sidebarOpen;int viewEpoch;bool initialLoad;
     public bool IsPrivate=>isPrivate;
     public Guid SpaceId=>activeWorkspace;
-    readonly Border lockOverlay=new();
-    readonly TextBlock lockTitle=new();
+    readonly LockWall lockOverlay;readonly Grid chromeRoot=new(),pageBackdrop=new(){ClipToBounds=true};
+    readonly FrostedBackdrop shelfFrost,toolbarFrost;
     readonly StackPanel greeting=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
     readonly Image greetingIcon=new();readonly TextBlock greetingTitle=new(),greetingTagline=new();
     BitmapSource? wallpaper;
@@ -38,7 +38,7 @@ public sealed class MainWindow : Window
     readonly Grid content=new(), pageViews=new(), side=new(); readonly ColumnDefinition sideColumn=new(){Width=GridLength.Auto};
     readonly Border sideHost=new(){Width=0,ClipToBounds=true};
     readonly StackPanel tabList=new(), shortcuts=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
-    readonly TextBlock tabCount=new(), pageTitle=new(), errorText=new(); readonly Image titleIcon=new();
+    readonly TextBlock tabCount=new(), pageTitle=new(), errorText=new(); readonly ContentControl titleIcon=new();
     readonly TextBox address=new(); readonly TextBlock addressDisplay=new(); readonly ContentControl addressGlyph=new(); readonly Border newTab=new(), shelf=new(), error=new(); readonly Border toolbar=new(); readonly Border greetingSurface=new();
     readonly Button back, forward, reload, star, download, maximize, sideToggle;
     readonly Border downloadBadge=new(){Width=13,Height=13,CornerRadius=new CornerRadius(7),Background=B("#7766ed"),BorderThickness=new Thickness(1),BorderBrush=B("#24262c"),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-2,-3,0),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -51,7 +51,6 @@ public sealed class MainWindow : Window
     BrowserTab Active => Work.Tabs.First(t=>t.Id==Work.ActiveTab);
     WebView2CompositionControl? ActiveView => views.GetValueOrDefault(Active.Id);
     CoreWebView2? Core => ActiveView?.CoreWebView2;
-    ImageSource appIcon = new BitmapImage(new Uri("pack://application:,,,/assets/Ash.png"));
 
     internal MainWindow(BrowserSession session,Guid workspaceId,bool privateMode)
     {
@@ -62,21 +61,29 @@ public sealed class MainWindow : Window
         lockedSpace=!isPrivate&&Work.Pin!=null; if(lockedSpace)sidebarOpen=true;
         webDataDirectory=isPrivate?Path.Combine(directory,"PrivateSessions",Guid.NewGuid().ToString("N")):Path.Combine(directory,"WebView2");
         siteIcons=new SiteIcons(directory,!isPrivate);
+        siteIcons.SetTheme(state.Appearance.Theme);
+        siteIcons.Changed+=origin=>{if(!closing&&!lockedSpace&&SiteIcons.SameOrigin(origin,Active.Url))RefreshTitle();};
+        lockOverlay=new LockWall(()=>_ = UnlockCurrent(),()=>WindowState=WindowState.Minimized,ToggleMaximize,Close,ShowLockedSpaceChoices);
+
 
         saveTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(350)}; saveTimer.Tick+=(_,_)=>{saveTimer.Stop();Save();};
-        Title=isPrivate?"Ash • Private":"Ash"; Icon=appIcon; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
+        Title=isPrivate?"Ash • Private":"Ash"; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
         Width=1408;Height=868;MinWidth=720;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
         SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd);};
-        var root=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true}; root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(36)});root.RowDefinitions.Add(new RowDefinition()); Content=root;
+        var outer=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
+        var root=chromeRoot;root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(36)});root.RowDefinitions.Add(new RowDefinition());
+        outer.Children.Add(root);outer.Children.Add(lockOverlay);Content=outer;
+        lockOverlay.MouseLeftButtonDown+=(_,e)=>{if(e.GetPosition(lockOverlay).Y>=36||e.OriginalSource is DependencyObject d&&AncestorButton(d))return;if(e.ClickCount==2)ToggleMaximize();else try{DragMove();}catch(InvalidOperationException){}};
+
         var titleBar=new Grid{Background=Chrome,Margin=new Thickness(6,0,4,0)};
         titleBar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(122)});titleBar.ColumnDefinitions.Add(new ColumnDefinition());titleBar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(122)});root.Children.Add(titleBar);
         var titleLeft=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleBar.Children.Add(titleLeft);
-        titleLeft.Children.Add(new Image{Source=appIcon,Width=22,Height=22,Margin=new Thickness(6,0,4,0)});
+        titleLeft.Children.Add(new Image{Source=AshBrand.Icon,Width=22,Height=22,Margin=new Thickness(6,0,4,0)});
         sideToggle=IconButton("sidebar","Toggle sidebar (Ctrl+B)",()=>SetSidebar(!sidebarOpen),26,26);AshVisuals.CenterTooltip(sideToggle,"Toggle sidebar (Ctrl+B)",false);titleLeft.Children.Add(sideToggle);
         tabCount.Foreground=Dim;tabCount.FontSize=11.1;tabCount.VerticalAlignment=VerticalAlignment.Center;tabCount.Margin=new Thickness(7,0,0,0);titleLeft.Children.Add(tabCount);
         var titleCenter=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(titleCenter,1);titleBar.Children.Add(titleCenter);
-        titleIcon.Width=14;titleIcon.Height=14;titleIcon.Margin=new Thickness(0,0,7,0);titleCenter.Children.Add(titleIcon);pageTitle.TextTrimming=TextTrimming.CharacterEllipsis;pageTitle.MaxWidth=500;pageTitle.Foreground=B("#d5d6de");pageTitle.FontSize=11.4;titleCenter.Children.Add(pageTitle);
+        RenderOptions.SetBitmapScalingMode(titleIcon,BitmapScalingMode.HighQuality);titleIcon.Width=14;titleIcon.Height=14;titleIcon.Margin=new Thickness(0,0,7,0);titleCenter.Children.Add(titleIcon);pageTitle.TextTrimming=TextTrimming.CharacterEllipsis;pageTitle.MaxWidth=500;pageTitle.Foreground=B("#d5d6de");pageTitle.FontSize=11.4;titleCenter.Children.Add(pageTitle);
         titleBar.MouseLeftButtonDown+=(_,e)=>{if(e.ChangedButton!=MouseButton.Left||e.OriginalSource is DependencyObject d&&AncestorButton(d))return;if(e.ClickCount==2) ToggleMaximize();else try{DragMove();}catch(InvalidOperationException){}};
         var windowButtons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(windowButtons,2);titleBar.Children.Add(windowButtons);
         windowButtons.Children.Add(IconButton("min","Minimize",()=>WindowState=WindowState.Minimized,33,34));maximize=IconButton("max","Maximize",ToggleMaximize,33,34);windowButtons.Children.Add(maximize);windowButtons.Children.Add(IconButton("close","Close",Close,33,34));
@@ -85,20 +92,19 @@ public sealed class MainWindow : Window
         side.Background=Chrome;side.Width=246;side.HorizontalAlignment=HorizontalAlignment.Left;sideHost.Child=side;body.Children.Add(sideHost);Grid.SetColumn(content,1);body.Children.Add(content);content.ClipToBounds=true;content.Background=Page;
         // Clip the actual webpage and every overlay to the available content surface.
         content.SizeChanged+=(_,_)=>{content.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),12,12);};
-        content.Children.Add(pageViews);content.Children.Add(newTab);content.Children.Add(error);content.Children.Add(lockOverlay);content.Children.Add(shelf);content.Children.Add(toolbar);
+        pageBackdrop.Background=Page;pageBackdrop.Children.Add(pageViews);pageBackdrop.Children.Add(newTab);pageBackdrop.Children.Add(error);
+        content.Children.Add(pageBackdrop);
+        shelfFrost=new FrostedBackdrop(pageBackdrop,shelf);toolbarFrost=new FrostedBackdrop(pageBackdrop,toolbar);
+        content.Children.Add(shelfFrost);content.Children.Add(shelf);content.Children.Add(toolbarFrost);content.Children.Add(toolbar);
+
         var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};
         Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,100);root.Children.Add(frame);
         StateChanged+=(_,_)=>frame.Visibility=WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
         newTab.Background=Page;
-        greetingIcon.Source=appIcon;greetingIcon.Width=64;greetingIcon.Height=64;greetingIcon.Margin=new Thickness(0,0,0,25);greeting.Children.Add(greetingIcon);
+        greetingIcon.Source=AshBrand.Icon;greetingIcon.Width=64;greetingIcon.Height=64;greetingIcon.Margin=new Thickness(0,0,0,25);greeting.Children.Add(greetingIcon);
         greetingTitle.Text=isPrivate?"Private window":"Where to next?";greetingTitle.FontSize=36;greetingTitle.FontWeight=FontWeights.Medium;greetingTitle.TextAlignment=TextAlignment.Center;greeting.Children.Add(greetingTitle);
         greetingTagline.Text=isPrivate?"Pages from this window are not saved to Ash history.":"A little more room for what matters.";greetingTagline.FontSize=14;greetingTagline.TextAlignment=TextAlignment.Center;greetingTagline.Margin=new Thickness(0,8,0,0);greeting.Children.Add(greetingTagline);
         greetingSurface.Child=greeting;greetingSurface.HorizontalAlignment=HorizontalAlignment.Center;greetingSurface.VerticalAlignment=VerticalAlignment.Center;newTab.Child=greetingSurface;ApplyWallpaper();
-        lockOverlay.Background=Page;lockOverlay.Visibility=Visibility.Collapsed;
-        var lockedContent=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Width=300};
-        lockedContent.Children.Add(Glyph("lock",Accent,42));lockTitle.FontSize=22;lockTitle.FontWeight=FontWeights.Medium;lockTitle.TextAlignment=TextAlignment.Center;lockTitle.Margin=new Thickness(0,16,0,8);lockedContent.Children.Add(lockTitle);
-        lockedContent.Children.Add(Label("Enter your PIN to open the saved tabs.",12,Muted,FontWeights.Normal,true));
-        lockedContent.Children.Add(ActionButton("Unlock Space",()=>_ = UnlockCurrent(),new Thickness(65,18,65,0)));lockOverlay.Child=lockedContent;
         error.Background=Page;error.Visibility=Visibility.Collapsed;var errorStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,MaxWidth=460};errorText.FontSize=15;errorText.Foreground=Text;errorText.TextWrapping=TextWrapping.Wrap;errorText.TextAlignment=TextAlignment.Center;errorStack.Children.Add(errorText);errorStack.Children.Add(ActionButton("Try again",()=>_ = Retry(),new Thickness(0,18,0,0)));error.Child=errorStack;
         shelf.Background=Shelf;shelf.CornerRadius=new CornerRadius(14);shelf.Width=112;shelf.MaxWidth=656;shelf.Height=94;shelf.HorizontalAlignment=HorizontalAlignment.Center;shelf.VerticalAlignment=VerticalAlignment.Bottom;shelf.Margin=new Thickness(0,0,0,32);shelf.Padding=new Thickness(0,14,0,0);shelf.Child=shortcuts;shortcuts.VerticalAlignment=VerticalAlignment.Top;
         toolbar.Background=Bar;toolbar.CornerRadius=new CornerRadius(12);toolbar.Width=706;toolbar.MaxWidth=706;toolbar.Height=42;toolbar.HorizontalAlignment=HorizontalAlignment.Center;toolbar.VerticalAlignment=VerticalAlignment.Bottom;toolbar.Margin=new Thickness(12,0,12,16);toolbar.Padding=new Thickness(7,6,7,6);toolbar.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=15,ShadowDepth=3,Opacity=.28,Color=Colors.Black};
@@ -128,7 +134,7 @@ public sealed class MainWindow : Window
             if(!isPrivate&&!initialLoad&&store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");
             else if(!isPrivate&&!initialLoad&&store.LoadFailed)MessageBox.Show(this,"Your session file couldn't be read. Ash will preserve it before saving a new session.","Ash");
             initialLoad=true; RefreshChrome(true);
-            if(lockedSpace)await UnlockCurrent();
+            if(lockedSpace)lockOverlay.FocusPin();
             else await ActivateSpace();
         };
         Activated+=(_,_)=>{if(!isPrivate){state.ActiveWorkspace=activeWorkspace;if(chromeReady&&initialLoad){RefreshNavigation();RenderShortcuts();QueueSave();}}};
@@ -145,11 +151,11 @@ public sealed class MainWindow : Window
     }
     void OutsideSidebar(object sender,MouseButtonEventArgs e)
     {
-        if(!sidebarOpen||e.OriginalSource is not DependencyObject source||IsInside(source,sideHost)||IsInside(source,sideToggle))return;
+        if(lockedSpace||!sidebarOpen||e.OriginalSource is not DependencyObject source||IsInside(source,sideHost)||IsInside(source,sideToggle))return;
         // Let the original mouse-up/click reach the page or toolbar first; resizing before
         // dispatch could shift a link or button out from under the pointer.
         Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{
-            if(!closing&&sidebarOpen)SetSidebar(false,false);
+            if(!closing&&!lockedSpace&&sidebarOpen)SetSidebar(false,false);
         }));
     }
     static bool AncestorButton(DependencyObject d){while(d!=null){if(d is ButtonBase)return true;d=d is Visual or System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(d):LogicalTreeHelper.GetParent(d);}return false;}
@@ -250,7 +256,7 @@ public sealed class MainWindow : Window
     void RenderTabs()
     {
         tabList.Children.Clear();
-        if(lockedSpace){tabList.Children.Add(ActionButton("Unlock Space",()=>_ = UnlockCurrent(),new Thickness(0,6,0,0)));tabCount.Text="•";AshVisuals.CenterTooltip(tabCount,"Space locked",false);return;}
+        if(lockedSpace){tabList.Children.Add(ActionButton("Unlock Space",()=>lockOverlay.FocusPin(),new Thickness(0,6,0,0)));tabCount.Text="•";AshVisuals.CenterTooltip(tabCount,"Space locked",false);return;}
         if(Work.Tabs.Any(t=>t.Pinned))
         {
             var pinned=Label("PINNED",10,Dim,FontWeights.SemiBold);pinned.Margin=new Thickness(3,4,0,6);tabList.Children.Add(pinned);
@@ -271,7 +277,7 @@ public sealed class MainWindow : Window
         }
         if(Work.Tabs.Any(t=>!t.Pinned&&t.GroupId==null))
         {
-            var heading=Label("UNGROUPED",10,Dim,FontWeights.SemiBold);heading.Margin=new Thickness(3,Work.Groups.Count>0?20:4,0,9);tabList.Children.Add(heading);
+            if(Work.Groups.Count>0)tabList.Children.Add(new Border{Height=1,Background=B("#3b3d43"),Margin=new Thickness(4,12,9,10),SnapsToDevicePixels=true});
             foreach(var t in Work.Tabs.Where(t=>!t.Pinned&&t.GroupId==null))AddRow(t,false);
         }
         var addRow=new DockPanel();var shortcut=Label("CTRL+T",9,Dim,FontWeights.Medium);DockPanel.SetDock(shortcut,Dock.Right);addRow.Children.Add(shortcut);
@@ -284,9 +290,8 @@ public sealed class MainWindow : Window
         var row=new Border{Height=33,CornerRadius=new CornerRadius(7),Background=tab.Id==Active.Id?Selected:Brushes.Transparent,Margin=new Thickness(grouped?16:0,1,0,1)};
         var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(32)});g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(28)});row.Child=g;
         var iconTile=new Border{Width=17,Height=17,CornerRadius=new CornerRadius(4),Background=B("#494b58"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-        if(favicons.TryGetValue(tab.Id,out var fav)||((fav=siteIcons.Find(tab.Url))!=null)){iconTile.Background=Brushes.Transparent;iconTile.Child=new Image{Source=fav,Width=17,Height=17};}
-        else if(string.IsNullOrEmpty(tab.Url))iconTile.Child=Glyph("square",Text,13);
-        else iconTile.Child=Glyph("globe",Muted,14);
+        if(string.IsNullOrEmpty(tab.Url))iconTile.Child=Glyph("square",Text,13);
+        else {iconTile.Background=Brushes.Transparent;iconTile.Child=SiteIcon(tab.Url,17,false,tab.Id);}
         g.Children.Add(iconTile);
         var label=Label(tab.Title,11.5,tab.Id==Active.Id?Text:Muted,FontWeights.Normal);var labelRow=new DockPanel();
         if(tab.Pinned){var pin=Glyph("pin",tab.AutoStart?Accent:Dim,12);DockPanel.SetDock(pin,Dock.Right);pin.Margin=new Thickness(4,0,1,0);labelRow.Children.Add(pin);}
@@ -340,14 +345,17 @@ public sealed class MainWindow : Window
     async Task SwitchSpace(Workspace space)
     {
         if(isPrivate||closing)return;
-        if(space.Id==activeWorkspace){if(lockedSpace)await UnlockCurrent();return;}
+        if(space.Id==activeWorkspace){if(lockedSpace)lockOverlay.FocusPin();return;}
         if(session.OwnerOf(space.Id,this) is MainWindow existing)
         {
             if(existing.WindowState==WindowState.Minimized)existing.WindowState=WindowState.Normal;existing.Activate();return;
         }
-        if(!VerifyPin(space))return;
         if(closing||session.OwnerOf(space.Id,this)!=null)return;
-        UnloadViews();lockedSpace=false;activeWorkspace=space.Id;state.ActiveWorkspace=space.Id;BuildSidebar();RenderShortcuts();await ActivateSpace();QueueSave();
+        UnloadViews();lockOverlay.HideWall();activeWorkspace=space.Id;state.ActiveWorkspace=space.Id;
+        lockedSpace=space.Pin!=null;BuildSidebar();
+        if(lockedSpace){RefreshChrome(true);lockOverlay.FocusPin();Save();return;}
+        chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;
+        RenderShortcuts();await ActivateSpace();QueueSave();
     }
     async Task ActivateSpace()
     {
@@ -361,11 +369,27 @@ public sealed class MainWindow : Window
             await EnsureView(tab);
         }
     }
-    async Task UnlockCurrent()
+    void ShowLockedSpaceChoices(Button anchor)
     {
         if(!lockedSpace)return;
-        if(!VerifyPin(Work))return;
-        lockedSpace=false;BuildSidebar();RenderShortcuts();await ActivateSpace();
+        var menu=Menu();MenuHeading(menu,"Choose a Space");
+        foreach(var w in state.Workspaces.Where(x=>x.Id!=activeWorkspace))
+            menu.Items.Add(Item(w.Name,()=>NextMenu(()=>_ = SwitchSpace(w)),null,w.Pin!=null?"lock":"folder"));
+        menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Create space",()=>NextMenu(CreateWorkspace),null,"plus"));
+        OpenMenu(menu,anchor,true);
+    }
+    async Task UnlockCurrent()
+    {
+        if(!lockedSpace||closing||Work.Pin==null)return;
+        var entered=lockOverlay.EnteredPin;
+        if(!SpacePin.Valid(entered)){lockOverlay.Error("Enter exactly four digits.");return;}
+        var now=DateTimeOffset.UtcNow;var attempts=session.Attempts(Work.Id);
+        if(!attempts.Try(Work.Pin,entered,now))
+        {
+            var left=attempts.Remaining(now);lockOverlay.Error(left>TimeSpan.Zero?$"Try again in {Math.Ceiling(left.TotalSeconds)} seconds.":"Incorrect PIN.");return;
+        }
+        lockedSpace=false;lockOverlay.HideWall();chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;
+        BuildSidebar();RenderShortcuts();await ActivateSpace();
     }
     void SetSpacePin()
     {
@@ -382,7 +406,7 @@ public sealed class MainWindow : Window
     void LockCurrent()
     {
         if(isPrivate||Work.Pin==null||lockedSpace)return;
-        lockedSpace=true;UnloadViews();SetSidebar(true);BuildSidebar();RefreshChrome(true);Save();
+        lockedSpace=true;UnloadViews();BuildSidebar();RefreshChrome(true);Save();
     }
     void UnloadViews()
     {
@@ -419,6 +443,7 @@ public sealed class MainWindow : Window
             // Never open a private page if the runtime failed to provide the designated isolated mode.
             if(core.Profile.IsInPrivateModeEnabled!=isPrivate)throw new InvalidOperationException("The requested browsing mode could not be initialized.");
             core.Settings.AreHostObjectsAllowed=false;core.Settings.IsWebMessageEnabled=false;
+            core.Profile.PreferredColorScheme=state.Appearance.Theme=="Light"?CoreWebView2PreferredColorScheme.Light:CoreWebView2PreferredColorScheme.Dark;
             core.Profile.IsPasswordAutosaveEnabled=!isPrivate&&state.PasswordSavingEnabled;
             if(isPrivate)core.Profile.IsGeneralAutofillEnabled=false;
             var space=activeWorkspace;
@@ -428,13 +453,8 @@ public sealed class MainWindow : Window
             core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(Active.Id==tab.Id)RefreshAddress();QueueSave();}};
             core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);RenderTabs();if(Active.Id==tab.Id)RefreshTitle();QueueSave();};
             core.HistoryChanged+=(_,_)=>{if(Current()&&Active.Id==tab.Id)RefreshNavigation();};
-            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();QueueSave();};
-            core.FaviconChanged+=async(_,_)=>{try{
-                if(!Current())return;string source=core.Source;
-                using var stream=await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
-                if(stream==null||!Current()||core.Source!=source)return;
-                var image=siteIcons.Remember(source,stream);if(image!=null){favicons[tab.Id]=image;RenderTabs();if(Active.Id==tab.Id)RefreshTitle();if(!isPrivate&&shelf.IsVisible&&openMenu==null)RenderShortcuts();}
-            }catch{}};
+            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=string.IsNullOrWhiteSpace(core.DocumentTitle)?tab.Url:core.DocumentTitle;errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(Active.Id==tab.Id)RefreshChrome(false);else RenderTabs();QueueSave();if(e.IsSuccess)_ = CaptureFavicon(tab,core,view,epoch);};
+            core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
             core.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Current()&&e.IsUserInitiated&&Address.IsWeb(e.Uri)){var target=e.Uri;Dispatcher.BeginInvoke(new Action(()=>{if(Current()&&Active.Id==tab.Id)_ = AddTab(target);}));}};
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
@@ -450,6 +470,23 @@ public sealed class MainWindow : Window
             if(Address.IsWeb(tab.Url))core.Navigate(tab.Url);if(Active.Id==tab.Id)RefreshChrome(false);
         }
         catch(Exception ex){if(!Exists(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);pageViews.Children.Remove(view);view.Dispose();}environmentTask=null;errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(Active.Id==tab.Id)RefreshChrome(false);}
+    }
+    async Task CaptureFavicon(BrowserTab tab,CoreWebView2 core,WebView2CompositionControl view,int epoch)
+    {
+        bool Current()=>Exists(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var registered)&&ReferenceEquals(registered,view);
+        if(!Current())return;
+        try
+        {
+            string source=core.Source,theme=siteIcons.Theme;
+            if(!Address.IsWeb(source))return;
+            using var stream=await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
+            if(!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
+            var icon=stream!=null?siteIcons.Remember(source,stream,theme):null;
+            if(icon==null&&!isPrivate)icon=await siteIcons.Fetch(source);
+            if(icon==null||!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
+            favicons[tab.Id]=icon;
+            if(Active.Id==tab.Id)RefreshTitle();
+        }catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
     }
     void ReloadActive()
     {
@@ -497,9 +534,32 @@ public sealed class MainWindow : Window
             addressDisplay.Inlines.Add(new System.Windows.Documents.Run("Search or enter address"){Foreground=B("#b5b8c6")});
         }
     }
-    void RefreshTitle(){if(lockedSpace){pageTitle.Text="Locked Space";AshVisuals.CenterTooltip(pageTitle,"Locked Space",false);titleIcon.Visibility=Visibility.Collapsed;return;}pageTitle.Text=isPrivate?"Private · "+Active.Title:Active.Title;AshVisuals.CenterTooltip(pageTitle,Active.Title,false);titleIcon.Source=favicons.GetValueOrDefault(Active.Id)??siteIcons.Find(Active.Url);titleIcon.Visibility=titleIcon.Source==null?Visibility.Collapsed:Visibility.Visible;}
+    void RefreshTitle()
+    {
+        if(lockedSpace){pageTitle.Text="Locked Space";AshVisuals.CenterTooltip(pageTitle,"Locked Space",false);titleIcon.Content=null;titleIcon.Visibility=Visibility.Collapsed;return;}
+        pageTitle.Text=isPrivate?"Private · "+Active.Title:Active.Title;AshVisuals.CenterTooltip(pageTitle,Active.Title,false);
+        var source=favicons.GetValueOrDefault(Active.Id)??siteIcons.Find(Active.Url);
+        titleIcon.Content=source==null?null:FaviconPresentation.Create(source,14,siteIcons.NeedsContrastPlate(source)?siteIcons.ContrastPlate:null);
+        titleIcon.Visibility=source==null?Visibility.Collapsed:Visibility.Visible;
+    }
     void RefreshNavigation(){if(lockedSpace){back.IsEnabled=forward.IsEnabled=reload.IsEnabled=star.IsEnabled=false;return;}back.IsEnabled=Core?.CanGoBack==true;forward.IsEnabled=Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=!isPrivate&&Address.IsWeb(Active.Url);star.Background=state.Bookmarks.Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
-    void RefreshChrome(bool force){if(lockedSpace){lockTitle.Text=Work.Name+" is locked";lockOverlay.Visibility=Visibility.Visible;newTab.Visibility=shelf.Visibility=error.Visibility=Visibility.Collapsed;RefreshAddress(true);RefreshTitle();RefreshNavigation();RenderTabs();return;}lockOverlay.Visibility=Visibility.Collapsed;bool blank=string.IsNullOrEmpty(Active.Url);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank&&!isPrivate?Visibility.Visible:Visibility.Collapsed;if(enteringBlank){RenderShortcuts();AshVisuals.Appear(newTab,0);AshVisuals.Appear(shelf,6);}error.Visibility=errors.TryGetValue(Active.Id,out var message)?Visibility.Visible:Visibility.Collapsed;errorText.Text=message??"";RefreshAddress(force);RefreshTitle();RefreshNavigation();RenderTabs();}
+    void RefreshChrome(bool force)
+    {
+        if(lockedSpace)
+        {
+            DismissMenu();shelf.Visibility=Visibility.Collapsed;newTab.Visibility=Visibility.Collapsed;error.Visibility=Visibility.Collapsed;
+            RefreshAddress(true);RefreshTitle();RefreshNavigation();RenderTabs();chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
+            shelfFrost.SetEnabled(false);toolbarFrost.SetEnabled(false);
+            lockOverlay.ShowSpace(Work.Name,state.Appearance);return;
+        }
+        chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;lockOverlay.HideWall();
+        shelfFrost.SetEnabled(state.Appearance.GlassEnabled);toolbarFrost.SetEnabled(state.Appearance.GlassEnabled);
+        bool blank=string.IsNullOrEmpty(Active.Url);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;
+        newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank&&!isPrivate?Visibility.Visible:Visibility.Collapsed;
+        if(enteringBlank){RenderShortcuts();AshVisuals.Appear(newTab,0);AshVisuals.Appear(shelf,6);}
+        error.Visibility=errors.TryGetValue(Active.Id,out var message)?Visibility.Visible:Visibility.Collapsed;errorText.Text=message??"";
+        RefreshAddress(force);RefreshTitle();RefreshNavigation();RenderTabs();
+    }
     void ToggleBookmark(){if(lockedSpace||isPrivate||!Address.IsWeb(Active.Url))return;var found=state.Bookmarks.FirstOrDefault(b=>b.Url==Active.Url);if(found==null)state.Bookmarks.Add(new(){Title=Active.Title,Url=Active.Url});else state.Bookmarks.Remove(found);RefreshNavigation();QueueSave();}
     record MenuEntry(string Label,Action Action,string? Shortcut=null,string? Icon=null);
     static MenuItem Item(string label,Action action,string? shortcut=null,string? icon=null){var item=new MenuItem{Header=Label(label,12,Text,FontWeights.Normal),Foreground=Text,InputGestureText=shortcut?.ToUpperInvariant()??""};if(icon!=null)item.Icon=Glyph(icon,Muted,16);System.Windows.Automation.AutomationProperties.SetName(item,label);item.Click+=(_,_)=>action();return item;}
@@ -535,7 +595,6 @@ public sealed class MainWindow : Window
         m.Items.Add(Item("Change appearance",()=>NextMenu(ShowAppearance),null,"palette"));
         m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates),null,"reload"));
         m.Items.Add(Item("About Ash Browser",()=>NextMenu(()=>new AboutWindow(this).ShowDialog()),"v"+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"info"));
-        m.Items.Add(AshVisuals.Divider());m.Items.Add(Item("Close window",()=>NextMenu(Close),"Alt+F4","close"));
         OpenMenu(m,anchor);
     }
     void ShowHistory()
@@ -563,22 +622,22 @@ public sealed class MainWindow : Window
     void ApplyWallpaper()
     {
         wallpaper=WallpaperFiles.Load(directory,state.Appearance.Wallpaper);
-        newTab.Background=wallpaper!=null?new ImageBrush(wallpaper){Stretch=Stretch.UniformToFill}:state.Appearance.Theme=="Glass"?
-            new LinearGradientBrush((Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#151923",state.Appearance.Tint,.12)),(Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#303e51",state.Appearance.Tint,.30)),38):Page;
+        newTab.Background=wallpaper!=null?
+            new ImageBrush(wallpaper){Stretch=Stretch.UniformToFill}:Page;
         greetingSurface.Background=Brushes.Transparent;greetingSurface.Padding=new Thickness(0);
         bool darkText=wallpaper!=null?WallpaperContrast.UseDarkInk(wallpaper):state.Appearance.Theme=="Light";
         var ink=darkText?new SolidColorBrush(Color.FromRgb(26,28,35)):new SolidColorBrush(Color.FromRgb(247,246,251));
         greetingTitle.Foreground=ink;greetingTagline.Foreground=wallpaper==null?Muted:ink;
         // Recolor the approved flame silhouette, without the app icon's charcoal rounded square.
-        var geometry=Geometry.Parse("M49 17c-3 18 1 26 8 32 2-7 2-12 0-20 14 14 21 24 17 39-3 11-13 18-24 18-15 0-26-10-26-24 0-15 12-27 25-45Z");
-        if(wallpaper==null)greetingIcon.Source=appIcon;
-        else greetingIcon.Source=new DrawingImage(new GeometryDrawing(ink,null,geometry));
+        if(wallpaper==null)greetingIcon.Source=AshBrand.Icon;
+        else greetingIcon.Source=AshBrand.Flame(ink);
         foreach(var element in new FrameworkElement[]{greetingIcon,greetingTitle,greetingTagline})
             element.Effect=wallpaper!=null?new System.Windows.Media.Effects.DropShadowEffect{Color=darkText?Colors.White:Colors.Black,Opacity=.65,BlurRadius=8,ShadowDepth=1.2,Direction=270}:null;
     }
     void ApplyGlassTreatment()
     {
-        bool glass=state.Appearance.Theme=="Glass";
+        bool glass=state.Appearance.GlassEnabled;
+        shelfFrost.SetEnabled(glass&&!lockedSpace);toolbarFrost.SetEnabled(glass&&!lockedSpace);
         AshVisuals.ApplyGlassSurface(toolbar,state.Appearance,false);
         AshVisuals.ApplyGlassSurface(shelf,state.Appearance,true);
         toolbar.BorderThickness=glass?new Thickness(1):new Thickness(0);
@@ -589,6 +648,22 @@ public sealed class MainWindow : Window
     {
         if(closing)return;
         if(isPrivate)state.Appearance=session.State.Appearance.Copy();
+        bool schemeChanged=siteIcons.Theme!=state.Appearance.Theme;
+        siteIcons.SetTheme(state.Appearance.Theme);
+        if(schemeChanged)
+        {
+            favicons.Clear();
+            foreach(var (_,view) in views.ToArray())if(view.CoreWebView2 is CoreWebView2 core)
+                try{core.Profile.PreferredColorScheme=state.Appearance.Theme=="Light"?CoreWebView2PreferredColorScheme.Light:CoreWebView2PreferredColorScheme.Dark;}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+            // WebView2 raises FaviconChanged when sites switch icons. Also ask once after the
+            // runtime applies its preferred scheme, for sites whose favicon URI stays unchanged.
+            var epoch=viewEpoch;
+            var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
+            timer.Tick+=(_,_)=>{
+                timer.Stop();if(closing||lockedSpace||epoch!=viewEpoch)return;
+                foreach(var tab in Work.Tabs.ToArray())if(views.TryGetValue(tab.Id,out var v)&&v.CoreWebView2 is CoreWebView2 core)_ = CaptureFavicon(tab,core,v,epoch);
+            };timer.Start();
+        }
         ApplyWallpaper();ApplyGlassTreatment();BuildSidebar();SetSidebar(sidebarOpen);RenderShortcuts();RefreshChrome(true);
     }
     void ShowAppearance()
@@ -641,14 +716,14 @@ public sealed class MainWindow : Window
         if(layout.Overflow)
         {
             var more=IconButton("menu","More shortcuts",()=>{},46,42);more.Template=TileSkin;more.Background=Hover;more.Content=Glyph("menu",Text,23);
-            more.Click+=(_,_)=>{var menu=Menu();MenuHeading(menu,"More shortcuts");foreach(var s in state.Shortcuts.Skip(layout.VisibleCount)){var item=Item(s.Title+(s.Children!=null?"   ›":""),()=>{if(s.Children!=null)NextMenu(()=>ShowFolder(s,more));else _ = NavigateInput(s.Url);});menu.Items.Add(item);}menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Manage hidden shortcuts",()=>NextMenu(()=>{var manage=Menu();MenuHeading(manage,"Manage shortcuts");foreach(var s in state.Shortcuts.Skip(layout.VisibleCount))manage.Items.Add(Item(s.Title,()=>NextMenu(()=>OpenMenu(ShortcutMenu(s),more))));OpenMenu(manage,more);})));OpenMenu(menu,more);};shortcuts.Children.Add(more);
+            more.Click+=(_,_)=>{var menu=Menu();MenuHeading(menu,"More shortcuts");foreach(var s in state.Shortcuts.Skip(layout.VisibleCount)){var item=Item(s.Title+(s.Children!=null?"   ›":""),()=>{if(s.Children!=null)NextMenu(()=>ShowFolder(s,more));else _ = NavigateInput(s.Url);});item.Icon=s.Children!=null?Glyph("folder",Muted,16):SiteIcon(s.Url,16);menu.Items.Add(item);}menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Manage hidden shortcuts",()=>NextMenu(()=>{var manage=Menu();MenuHeading(manage,"Manage shortcuts");foreach(var s in state.Shortcuts.Skip(layout.VisibleCount))manage.Items.Add(Item(s.Title,()=>NextMenu(()=>OpenMenu(ShortcutMenu(s),more))));OpenMenu(manage,more);})));OpenMenu(menu,more);};shortcuts.Children.Add(more);
         }
         for(int i=0;i<shortcuts.Children.Count;i++)if(shortcuts.Children[i] is FrameworkElement tile)tile.Margin=new Thickness(i==0?0:ShortcutDockLayout.Gap,0,0,0);
     }
     void ShowFolder(Shortcut folder,FrameworkElement anchor)
     {
         var menu=Menu();MenuHeading(menu,folder.Title);
-        foreach(var site in folder.Children!)menu.Items.Add(Item(site.Title,()=>_ = NavigateInput(site.Url)));
+        foreach(var site in folder.Children!){var entry=Item(site.Title,()=>_ = NavigateInput(site.Url));entry.Icon=SiteIcon(site.Url,16);menu.Items.Add(entry);}
         if(folder.Children.Count==0)menu.Items.Add(new MenuItem{Header="No shortcuts in this folder",IsEnabled=false});
         menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Add site",()=>AddShortcut(folder)));OpenMenu(menu,anchor);
     }
@@ -674,11 +749,29 @@ public sealed class MainWindow : Window
         }
         button.ContextMenuOpening+=(_,e)=>{e.Handled=true;OpenMenu(ShortcutMenu(s),button);};button.ContextMenu=ShortcutMenu(s);return button;
     }
-    FrameworkElement SiteIcon(string url,double size)
+    FrameworkElement SiteIcon(string url,double size,bool fetch=true,Guid? tabId=null)
     {
-        var image=siteIcons.Find(url);var holder=new ContentControl{Width=size,Height=size,Content=image==null?Glyph("globe",Muted,size*.8):new Image{Source=image,Width=size,Height=size,Stretch=Stretch.Uniform}};
-        if(image==null&&!isPrivate)holder.Loaded+=async(_,_)=>{var loaded=await siteIcons.Fetch(url);if(loaded!=null&&holder.IsLoaded&&!closing)holder.Content=new Image{Source=loaded,Width=size,Height=size,Stretch=Stretch.Uniform};};
-        return holder;
+        var holder=new ContentControl{Width=size,Height=size,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
+        void Refresh()
+        {
+            var image=siteIcons.Find(url)??(tabId.HasValue?favicons.GetValueOrDefault(tabId.Value):null);
+            holder.Content=image==null?Glyph("globe",Muted,size*.82):FaviconPresentation.Create(image,size,siteIcons.NeedsContrastPlate(image)?siteIcons.ContrastPlate:null);
+        }
+        void Updated(string origin)
+        {
+            if(!holder.IsLoaded||closing||lockedSpace||!SiteIcons.SameOrigin(origin,url))return;
+            if(Dispatcher.CheckAccess())Refresh();else Dispatcher.BeginInvoke((Action)Refresh);
+        }
+        holder.Loaded+=async(_,_)=>{
+            siteIcons.Changed-=Updated;siteIcons.Changed+=Updated;Refresh();
+            if(fetch&&!isPrivate&&!lockedSpace)
+            {
+                var theme=siteIcons.Theme;
+                await siteIcons.Fetch(url);
+                if(holder.IsLoaded&&!closing&&!lockedSpace&&theme==siteIcons.Theme)Refresh();
+            }
+        };
+        holder.Unloaded+=(_,_)=>siteIcons.Changed-=Updated;Refresh();return holder;
     }
     void AddShortcut(Shortcut? folder){var name=Prompt("Add shortcut","Name");if(string.IsNullOrWhiteSpace(name))return;var url=Prompt("Add shortcut","Web address","https://");if(url==null)return;if(!Address.IsWeb(url)){MessageBox.Show(this,"Enter a complete HTTP or HTTPS address.","Ash");return;}(folder?.Children??state.Shortcuts).Add(new(){Title=name.Trim(),Url=new Uri(url).AbsoluteUri});RenderShortcuts();QueueSave();}
     string? Prompt(string title,string label,string initial="")
@@ -689,10 +782,10 @@ public sealed class MainWindow : Window
     void Keys(object sender,KeyEventArgs e)
     {
         var k=e.Key==Key.System?e.SystemKey:e.Key;var ctrl=Keyboard.Modifiers.HasFlag(ModifierKeys.Control);var alt=Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);var shift=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if(lockedSpace)return;
         if(ctrl&&k==Key.N)session.NewWindow(shift);
         else if(ctrl&&k==Key.B)SetSidebar(!sidebarOpen);
         else if(ctrl&&k==Key.J)ShowDownloads(download);
-        else if(lockedSpace)return;
         else if(ctrl&&k==Key.H&&!isPrivate)ShowHistory();
         else if(ctrl&&k==Key.L){address.Focus();address.SelectAll();}
         else if(ctrl&&k==Key.T)_ = AddTab();

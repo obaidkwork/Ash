@@ -65,7 +65,7 @@ internal class AshDialog:Window
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(46)});
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(30)});
-        var mark=new Image{Source=new BitmapImage(new Uri("pack://application:,,,/assets/Ash.png")),Width=34,Height=34,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
+        var mark=new Image{Source=AshBrand.Icon,Width=34,Height=34,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
         header.Children.Add(mark);
         var headings=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,1,10,1)};
         headings.Children.Add(new TextBlock{Text=heading,FontSize=19,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis});
@@ -156,31 +156,44 @@ internal sealed class BrowserAppearanceWindow:AshDialog
     readonly Dictionary<string,Button> themes=new();
     readonly Dictionary<string,Button> swatches=new();
     readonly Button customTint;
+    readonly CheckBox glassToggle;
     readonly Border preview=new(){Height=108,CornerRadius=new CornerRadius(9),ClipToBounds=true,Margin=new Thickness(0,0,0,10)};
     readonly TextBlock wallpaperLabel=new(){FontSize=11,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly TextBlock info=new(){FontSize=10,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,0)};
     BitmapSource? image;bool imported;
-    public BrowserAppearanceWindow(Window owner,string directory,BrowserAppearance existing):base(owner,"Appearance","Personalize Ash on this device.",510,605)
+    public BrowserAppearanceWindow(Window owner,string directory,BrowserAppearance existing):base(owner,"Appearance","Personalize Ash on this device.",510,676)
     {
-        this.directory=directory;Result=existing.Copy();image=WallpaperFiles.Load(directory,Result.Wallpaper);
+        this.directory=directory;Result=existing.Copy();Result.Normalize();image=WallpaperFiles.Load(directory,Result.Wallpaper);
         Body.Children.Add(Caption("BACKGROUND THEME"));
-        var themeRow=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Rows=1};Body.Children.Add(themeRow);
-        foreach(var theme in new[]{"Light","Dark","Glass"})
+        var themeRow=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Rows=1};Body.Children.Add(themeRow);
+        foreach(var theme in new[]{"Light","Dark"})
         {
             var b=Button(theme,()=>{Result.Theme=theme;Refresh();});b.Width=double.NaN;b.Height=69;b.Margin=new Thickness(0,0,5,0);
             var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
             var miniature=new Grid{Width=54,Height=29,Margin=new Thickness(0,0,0,5)};
-            var miniSettings=Result.Copy();miniSettings.Theme=theme;
+            var miniSettings=Result.Copy();miniSettings.Theme=theme;miniSettings.GlassEnabled=false;
             Brush Sample(string s)=>(Brush)new BrushConverter().ConvertFromString(BrowserPalette.Color(s,miniSettings))!;
-            miniature.Children.Add(new Border{Background=theme=="Glass"?new LinearGradientBrush(Color.FromRgb(47,64,90),Color.FromRgb(113,103,163),35):Sample("#232730"),CornerRadius=new CornerRadius(5),BorderThickness=new Thickness(1),BorderBrush=Sample("#42454e")});
+            miniature.Children.Add(new Border{Background=Sample("#232730"),CornerRadius=new CornerRadius(5),BorderThickness=new Thickness(1),BorderBrush=Sample("#42454e")});
             var sidebar=new Border{Width=11,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2),Background=Sample("#212328"),CornerRadius=new CornerRadius(3)};
             miniature.Children.Add(sidebar);
-            miniature.Children.Add(new Border{Height=6,Width=30,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(8,0,0,3),Background=Sample("#27292e"),CornerRadius=new CornerRadius(2),BorderBrush=theme=="Glass"?new SolidColorBrush(Color.FromArgb(150,225,238,255)):Sample("#42454e"),BorderThickness=new Thickness(1)});
+            miniature.Children.Add(new Border{Height=6,Width=30,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(8,0,0,3),Background=Sample("#27292e"),CornerRadius=new CornerRadius(2),BorderBrush=Sample("#42454e"),BorderThickness=new Thickness(1)});
             stack.Children.Add(miniature);stack.Children.Add(new TextBlock{Text=theme,TextAlignment=TextAlignment.Center,FontSize=11,FontWeight=FontWeights.Medium});
             b.Content=stack;themes[theme]=b;themeRow.Children.Add(b);
             AshVisuals.CenterTooltip(b,theme+" theme");
             System.Windows.Automation.AutomationProperties.SetName(b,theme+" theme");
         }
+        Body.Children.Add(Caption("MATERIAL"));
+        var material=new DockPanel();
+        glassToggle=new CheckBox{IsChecked=Result.GlassEnabled,Content=Result.GlassEnabled?"On":"Off",Template=GlassSwitchTemplate(),FocusVisualStyle=AshVisuals.KeyboardCue,Cursor=System.Windows.Input.Cursors.Hand,Width=82,Height=33,FontSize=11,Foreground=B("#efeff5"),VerticalAlignment=VerticalAlignment.Center};
+        System.Windows.Automation.AutomationProperties.SetName(glassToggle,"Glass effect");
+        AshVisuals.CenterTooltip(glassToggle,"Turn frosted glass on or off");
+        DockPanel.SetDock(glassToggle,Dock.Right);material.Children.Add(glassToggle);
+        var materialLabels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        materialLabels.Children.Add(new TextBlock{Text="Glass effect",FontSize=12,FontWeight=FontWeights.Medium});
+        materialLabels.Children.Add(new TextBlock{Text="Blur behind floating controls. Off uses matte.",FontSize=10,Foreground=B("#9396a5"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,8,0)});
+        material.Children.Add(materialLabels);Body.Children.Add(Card(material,10));
+        glassToggle.Checked+=(_,_)=>{Result.GlassEnabled=true;Refresh();};
+        glassToggle.Unchecked+=(_,_)=>{Result.GlassEnabled=false;Refresh();};
         Body.Children.Add(Caption("TINT COLOR"));
         var tintRow=new DockPanel();Body.Children.Add(tintRow);
         customTint=Button("Custom color",()=>
@@ -215,20 +228,39 @@ internal sealed class BrowserAppearanceWindow:AshDialog
     Brush P(string s)=>(Brush)new BrushConverter().ConvertFromString(BrowserPalette.Color(s,Result))!;
     void Refresh()
     {
-        foreach(var (theme,b) in themes)b.Background=theme==Result.Theme?P("#393646"):B("#30323a");
-        foreach(var (hex,b) in swatches)b.Background=hex==Result.Tint?P("#393646"):B("#30323a");
-        customTint.Background=swatches.ContainsKey(Result.Tint)?B("#30323a"):P("#393646");
+        foreach(var (theme,b) in themes)b.Background=theme==Result.Theme?B("#393646"):B("#30323a");
+        foreach(var (hex,b) in swatches)b.Background=hex==Result.Tint?B("#393646"):B("#30323a");
+        customTint.Background=swatches.ContainsKey(Result.Tint)?B("#30323a"):B("#393646");
+        glassToggle.Content=Result.GlassEnabled?"On":"Off";
         var chip=new DockPanel{LastChildFill=true};
         var sq=new Border{Width=14,Height=14,Background=(Brush)new BrushConverter().ConvertFromString(Result.Tint)!,CornerRadius=new CornerRadius(4),Margin=new Thickness(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
         DockPanel.SetDock(sq,Dock.Left);chip.Children.Add(sq);chip.Children.Add(new TextBlock{Text="Custom color",VerticalAlignment=VerticalAlignment.Center,FontSize=11});customTint.Content=chip;
-        preview.Background=image!=null?new ImageBrush(image){Stretch=Stretch.UniformToFill}:Result.Theme=="Glass"?
-            new LinearGradientBrush((Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#151923",Result.Tint,.12)),(Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#303e51",Result.Tint,.30)),38):P("#232730");
-        var mockBar=new Border{Width=181,Height=24,CornerRadius=new CornerRadius(7),Background=P("#27292e"),BorderBrush=P("#42454e"),BorderThickness=new Thickness(1),VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,9),Child=new TextBlock{Text="Search or enter address",FontSize=9,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Foreground=P("#efeff5")}};
-        if(Result.Theme=="Glass")AshVisuals.ApplyGlassSurface(mockBar,Result,false);
-        var grid=new Grid();var sampleLabel=new TextBlock{Text="Where to next?",FontSize=15,FontWeight=FontWeights.Medium,Foreground=image!=null?Brushes.White:P("#efeff5"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,12)};
-        if(image!=null)sampleLabel.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,Opacity=.85,ShadowDepth=1,BlurRadius=5};
-        grid.Children.Add(sampleLabel);grid.Children.Add(mockBar);preview.Child=grid;
+        preview.Background=P("#232730");
+        var grid=new Grid{ClipToBounds=true};
+        // Same independent source + clipped blur path used by the browser bar.
+        var samplePage=new Grid{ClipToBounds=true,Background=image!=null?new ImageBrush(image){Stretch=Stretch.UniformToFill}:P("#232730")};
+        var greeting=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,24)};
+        Brush greetingInk=image!=null?(WallpaperContrast.UseDarkInk(image)?Brushes.Black:Brushes.White):P("#efeff5");
+        greeting.Children.Add(new Image{Width=22,Height=22,Source=AshBrand.Flame(greetingInk)});
+        var sampleLabel=new TextBlock{Text="Where to next?",FontSize=13,FontWeight=FontWeights.Medium,Foreground=greetingInk,HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center};
+        greeting.Children.Add(sampleLabel);
+        if(image!=null)greeting.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=ReferenceEquals(greetingInk,Brushes.Black)?Colors.White:Colors.Black,Opacity=.65,ShadowDepth=1,BlurRadius=4};
+        samplePage.Children.Add(greeting);grid.Children.Add(samplePage);
+        var mockBar=new Border{Width=181,Height=24,CornerRadius=new CornerRadius(7),Background=P("#27292e"),BorderThickness=Result.GlassEnabled?new Thickness(1):new Thickness(0),VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,9),Child=new TextBlock{Text="Search or enter address",FontSize=9,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Foreground=P("#efeff5")}};
+        var frost=new FrostedBackdrop(samplePage,mockBar);grid.Children.Add(frost);
+        grid.Children.Add(mockBar);AshVisuals.ApplyGlassSurface(mockBar,Result,false);frost.SetEnabled(Result.GlassEnabled);preview.Child=grid;
         wallpaperLabel.Text=image==null?"Default background":imported?"New image selected":"Custom wallpaper";
-        info.Text="Your wallpaper stays on this device. Glass lets page and wallpaper colors show through the floating controls.";
+        info.Text="Your wallpaper stays on this device. Glass blurs the page and wallpaper behind the floating controls.";
     }
+    static ControlTemplate GlassSwitchTemplate()
+    {
+        var template=new ControlTemplate(typeof(CheckBox));
+        var row=new FrameworkElementFactory(typeof(DockPanel));row.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
+        var track=new FrameworkElementFactory(typeof(Border));track.Name="Track";track.SetValue(DockPanel.DockProperty,Dock.Right);track.SetValue(FrameworkElement.WidthProperty,38d);track.SetValue(FrameworkElement.HeightProperty,22d);track.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);track.SetValue(Border.CornerRadiusProperty,new CornerRadius(11));track.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#3b3e46"));track.SetResourceReference(Border.BorderBrushProperty,AshTheme.Resource("#42454e"));track.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        var thumb=new FrameworkElementFactory(typeof(Border));thumb.Name="Thumb";thumb.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);thumb.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);thumb.SetValue(FrameworkElement.WidthProperty,14d);thumb.SetValue(FrameworkElement.HeightProperty,14d);thumb.SetValue(FrameworkElement.MarginProperty,new Thickness(3,0,3,0));thumb.SetResourceReference(Border.BackgroundProperty,AshTheme.Resource("#bbbeca"));thumb.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));track.AppendChild(thumb);row.AppendChild(track);
+        var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);label.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);row.AppendChild(label);template.VisualTree=row;
+        var active=new Trigger{Property=System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,Value=true};active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#393646")),"Track"));active.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Track"));active.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension(AshTheme.Resource("#b0a0ff")),"Thumb"));active.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right,"Thumb"));template.Triggers.Add(active);
+        return template;
+    }
+
 }

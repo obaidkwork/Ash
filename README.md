@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.8
+# Ash — developer preview 0.1.9
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -21,6 +21,16 @@ These are approved design concepts, not screenshots of a tested Windows build.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.9
+
+- Dark uses exact #202020 base and Light uses exact #f5f5f5 base. Glass is now an independent ON/OFF material switch for both, with matte off. A previously saved Glass theme becomes Dark + Glass automatically.
+- Real rounded frosted blur underneath floating browser controls and the Appearance preview: independent WPF backdrop sampling and Gaussian blur, with tinted highlight on top. The underlying visual is not captured to disk; text and controls remain sharp. This is in-app page/wallpaper blur, not system-wide desktop blur. Native Windows visual confirmation remains pending.
+- Better favicon updating: use the runtime's actual website favicon on navigation completion and FaviconChanged; for shortcuts, discover site-declared dark/light icons, with a bounded anonymous request to the site's own icon as a fallback. Cache separately by theme, notify existing tiles across normal windows, protect low-contrast artwork with a neutral plate, and use a globe when a site does not provide a usable icon. Private windows keep icons in memory and don't perform anonymous discovery. Sites may supply only one icon.
+- Sharp vector artwork based on the approved original logo in title bar, new tab, wallpaper greeting, lock screen, dialogs and setup/uninstall; native multi-size executable icon retained.
+- Full-window frosted Space lock wall: no real protected browser pixels or tab details visible behind it. Browser chrome is disabled and hidden, live views released, and the wall shows the original logo, Space name and four masked PIN cells. Switch to a different Space without exposing protected content. All PIN entry and verification dialogs use four separate cells with digit auto-advance, backspace, paste and Enter.
+- Removed Close window from the browser menu, and replaced the grouped/ungrouped label with a divider between sections where needed.
+- 125 automated checks passed; Windows x64 build and setup package cross-published. Native blur rendering, icon transitions, PIN keyboard behavior and installer upgrade still need Windows validation. The PIN remains a local UI gate, not encryption or separate browsing profile.
 
 ## What’s new in 0.1.8
 
@@ -127,7 +137,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 116 passed, covering PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 125 passed, covering material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

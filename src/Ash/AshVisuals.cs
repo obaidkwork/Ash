@@ -140,30 +140,51 @@ internal static class AshVisuals
     public static Style ThinScrollbars()=>(Style)ScrollStyles()["ThinScrollbars"];
     public static Style FloatingScrollViewer()=>(Style)ScrollStyles()["FloatingScrollViewer"];
 
-    // Translucent diagonally-lit material over the placed web/desktop surface.
-    // Keep darker coverage behind small controls so they read on bright websites;
-    // the shortcut shelf can be more transparent because tiles have their own fill.
+    // Colored glass coating. For real controls FrostedBackdrop underneath
+    // supplies live Gaussian blur; foreground actions and text are not blurred.
     public static void ApplyGlassSurface(Border surface,BrowserAppearance appearance,bool shelf)
     {
-        if(appearance.Theme!="Glass")
+        if(!appearance.GlassEnabled)
         {
-            surface.Background=Paint(shelf?"#30333a":"#27292e");surface.BorderBrush=Brushes.Transparent;return;
+            surface.Background=(Brush)new BrushConverter().ConvertFromString(BrowserPalette.Color(shelf?"#30333a":"#27292e",appearance))!;
+            surface.BorderBrush=Brushes.Transparent;return;
         }
-        var tint=appearance.Tint;
+        bool light=appearance.Theme=="Light";
+        var tint=BrowserAppearance.ValidTint(appearance.Tint)?appearance.Tint:"#b0a0ff";
         Color Shade(string value,byte alpha,double mix)
         {
             var c=(Color)ColorConverter.ConvertFromString(BrowserPalette.Mix(value,tint,mix));
             return Color.FromArgb(alpha,c.R,c.G,c.B);
         }
         var glass=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,1)};
-        glass.GradientStops.Add(new GradientStop(shelf?Shade("#252936",142,.13):Shade("#171b26",179,.08),0));
-        glass.GradientStops.Add(new GradientStop(Shade("#101523",shelf?(byte)160:(byte)185,.08),.48));
-        glass.GradientStops.Add(new GradientStop(shelf?Shade("#2a3040",140,.15):Shade("#161b27",179,.09),1));
+        // Dark glass remains graphite and light glass stays light over both
+        // bright and dark pages. The address well adds contrast for tiny text.
+        if(light)
+        {
+            glass.GradientStops.Add(new GradientStop(Shade("#ffffff",shelf?(byte)143:(byte)171,.035),0));
+            glass.GradientStops.Add(new GradientStop(Shade("#f5f5f5",shelf?(byte)156:(byte)182,.025),.48));
+            glass.GradientStops.Add(new GradientStop(Shade("#ffffff",shelf?(byte)142:(byte)170,.04),1));
+        }
+        else
+        {
+            glass.GradientStops.Add(new GradientStop(Shade("#181818",shelf?(byte)142:(byte)177,.05),0));
+            glass.GradientStops.Add(new GradientStop(Shade("#151515",shelf?(byte)164:(byte)187,.035),.48));
+            glass.GradientStops.Add(new GradientStop(Shade("#1c1c1c",shelf?(byte)140:(byte)175,.06),1));
+        }
         surface.Background=glass;
         var rim=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,1)};
-        rim.GradientStops.Add(new GradientStop(Color.FromArgb(138,236,242,255),0));
-        rim.GradientStops.Add(new GradientStop(Color.FromArgb(57,185,198,222),.50));
-        rim.GradientStops.Add(new GradientStop(Color.FromArgb(83,217,228,247),1));
+        if(light)
+        {
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(240,255,255,255),0));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(96,175,175,175),.50));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(155,255,255,255),1));
+        }
+        else
+        {
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(138,248,248,248),0));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(57,195,195,195),.50));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(83,235,235,235),1));
+        }
         surface.BorderBrush=rim;
     }
     static void UpdatePointer(ContextMenu menu)

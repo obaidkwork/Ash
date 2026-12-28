@@ -190,12 +190,12 @@ internal sealed class SetupWindow:Window
     {
         this.removing=removing;this.operation=operation;
         Title=removing?"Uninstall Ash":"Ash Setup";Width=500;Height=310;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;WindowStyle=WindowStyle.None;
-        Background=B("#212328");Foreground=B("#efeff5");FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
-        Icon=new BitmapImage(new Uri("pack://application:,,,/assets/Ash.png"));WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
+        Background=B("#202020");Foreground=B("#efefef");FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
+        WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
         var root=new Grid{ClipToBounds=true};root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3)});Content=root;
         var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,10);root.Children.Add(frame);
         var central=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(22,0,22,22)};
-        central.Children.Add(new Image{Source=Icon,Width=66,Height=66,Margin=new Thickness(0,0,0,12)});
+        central.Children.Add(new Image{Source=AshBrand.Icon,Width=66,Height=66,Margin=new Thickness(0,0,0,12)});
         central.Children.Add(new TextBlock{Text="Ash",FontSize=28,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,Foreground=Foreground});
         status.Text=removing?"Uninstall Ash?":"Installing Ash…";status.Foreground=B("#d5d6de");status.TextAlignment=TextAlignment.Center;status.FontSize=13;status.Margin=new Thickness(0,14,0,0);central.Children.Add(status);
         detail.Text=removing?"Browsing data and preferences will be kept.":"C:\\Program Files\\Ash";detail.TextAlignment=TextAlignment.Center;detail.TextWrapping=TextWrapping.Wrap;detail.MaxWidth=430;detail.FontSize=11;detail.Foreground=B("#9396a5");detail.Margin=new Thickness(0,7,0,0);central.Children.Add(detail);root.Children.Add(central);
