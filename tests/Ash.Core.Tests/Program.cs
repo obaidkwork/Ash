@@ -143,13 +143,41 @@ try{
  var ids=malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id).ToArray();malformed.Normalize();
  Check(ids.SequenceEqual(malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id)),"normalization idempotent");
  }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+// Browser appearance is separate from Spaces' existing customization and JSON keys.
+var legacy=System.Text.Json.JsonSerializer.Deserialize<BrowserState>("{}")!;legacy.Normalize();
+Check(legacy.Appearance.Theme=="Dark"&&legacy.Appearance.Tint=="#b0a0ff"&&legacy.Appearance.Wallpaper=="","legacy session gets approved V9 dark defaults");
+var custom=new BrowserAppearance{Theme="Glass",Tint="#AABBCC",Wallpaper=Guid.NewGuid().ToString("N")+".png"};custom.Normalize();
+Check(custom.Theme=="Glass"&&custom.Tint=="#aabbcc"&&BrowserAppearance.ValidWallpaper(custom.Wallpaper),"valid appearance normalized");
+var draft=custom.Copy();draft.Theme="Light";Check(custom.Theme=="Glass"&&draft.Theme=="Light","Cancel can discard detached appearance changes");
+foreach(var invalid in new[]{"../../profile.png","https://example.com/p.png","C:/secret.png","wallpaper.png","../"+Guid.NewGuid().ToString("N")+".png"})Check(!BrowserAppearance.ValidWallpaper(invalid),"reject non-managed wallpaper name "+invalid);
+var bad=new BrowserAppearance{Theme="Sepia",Tint="red",Wallpaper="../test.png"};bad.Normalize();
+Check(bad.Theme=="Dark"&&bad.Tint=="#b0a0ff"&&bad.Wallpaper=="","invalid appearance resets safely");
+Check(!BrowserAppearance.ValidTint("#ABC")&&!BrowserAppearance.ValidTint("#ff0000ff")&&!BrowserAppearance.ValidTint("#abgh00")&&BrowserAppearance.ValidTint("#123ABC"),"hex tint validation");
+var appearanceDir=Path.Combine(Path.GetTempPath(),"ash-appearance-"+Guid.NewGuid().ToString("N"));
+try{
+ var appearanceStore=new StateStore(appearanceDir);var browser=appearanceStore.Load();browser.Appearance=custom;browser.Workspaces[0].Name="Studio";appearanceStore.Save(browser);var loadedAppearance=appearanceStore.Load();
+ Check(loadedAppearance.Appearance.Theme=="Glass"&&loadedAppearance.Appearance.Tint=="#aabbcc"&&loadedAppearance.Appearance.Wallpaper==custom.Wallpaper&&loadedAppearance.Workspaces[0].Name=="Studio","appearance persists with existing space data");
+}finally{Directory.Delete(appearanceDir,true);}
+Check(BrowserPalette.Color("#27292e",new())=="#27292e"&&BrowserPalette.Color("#393646",new())=="#393646","approved Dark chrome palette unchanged");
+Check(BrowserPalette.Color("#27292e",new(){Theme="Light"})=="#f9f9fb","Light chrome color");
+Check(BrowserPalette.Color("#27292e",new(){Theme="Glass"}).StartsWith("#bd")&&BrowserPalette.Color("#30333a",new(){Theme="Glass"}).StartsWith("#ad"),"Glass toolbar and shelf have actual translucent alpha");
+Check(BrowserPalette.Color("#393646",new(){Tint="#ff0000"})!=BrowserPalette.Color("#393646",new(){Tint="#00ff00"}),"changing tint recolors active treatments");
+foreach(var mode in new[]{"Dark","Light","Glass"}){
+ foreach(var tintHex in AppearanceCatalog.Colors.Select(c=>c.Color).Concat(new[]{"#000000","#ffffff"})){
+  var pref=new BrowserAppearance{Theme=mode,Tint=tintHex};
+  var accent=BrowserPalette.Color("#b0a0ff",pref);
+  if(mode!="Dark"||tintHex!="#b0a0ff")
+    if(BrowserPalette.Contrast(accent,mode=="Light"?"#e7e8ed":"#27292e")<4.5)throw new Exception("Unreadable accent: "+mode+" "+tintHex);
+ }
+}
+Check(true,"all preset and extreme custom tints preserve text contrast");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,5),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,6),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

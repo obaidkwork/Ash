@@ -20,3 +20,13 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Test Ctrl+L/T/W/Tab/B/R and Alt+Left/Right both from native chrome and when the web view is focused. Test title clipping, accessibility/tab order, keyboard input on webpage, site hover status, download UI (safe plain text file only).
 - Test a user-initiated new-tab link, unsolicited popup, permission request, external scheme, invalid TLS page. Verify no automatic external app launch or permission grant and no TLS bypass. Verify no exposed host objects or native message bridge.
 - Known limitations: no extensions, no privileged permissions, no isolated workspace profiles, no Chrome Web Store or production sign-in compatibility guarantee, native installer/upgrade QA pending. Do not enable sensitive browsing until security/functional QA is complete.
+
+## Appearance and menu checks (0.1.7)
+
+- With the sidebar full of tabs, confirm a thin thumb with no visible rail/background/buttons. Drag it, use the wheel and keyboard; long menus and update notes must scroll too.
+- Confirm the sidebar SPACES heading, counts, picker and dialogs use the new terminology while prior names and groups are retained.
+- Hover the title buttons, sidebar tab rows, shortcut tiles, address, download and extension controls; verify compact theme-matched tooltips, no persistent outline, clear positioning near monitor edges.
+- Open every floating bar menu and shortcut dropdown at minimum size and maximized, including overflowing long menus. Verify the pointer, gap clear of the bar/shelf, right-aligned muted uppercase shortcut hints, keyboard operation, and scroll access.
+- Open About Ash Browser from the main menu; verify separate centered window, current version and Close/Escape.
+- Open Change appearance. Preview each theme with default/alternate tint; test custom #123ABC, rejected malformed hex, Cancel, Apply, and restart. Dark retains V9, Light is readable, Glass visibly lets page/wallpaper colors through shelf and toolbar. Test long menus, sidebar, address and update dialog in all three themes.
+- Choose a local JPG/PNG, apply on a new tab, close/reopen; verify wallpaper scales to cover, text remains legible, and normal webpages are unchanged. Move the original source image and restart; copied wallpaper stays. Reset wallpaper; original file remains. Cancel selection, malformed/oversized image, and cancel Appearance after selection.

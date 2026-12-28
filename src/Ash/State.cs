@@ -30,10 +30,12 @@ public class BrowserState
     public List<Workspace> Workspaces { get; set; } = [new() { Name = "Personal" }];
     public Guid ActiveWorkspace { get; set; }
     public bool SidebarOpen { get; set; }
+    public BrowserAppearance Appearance {get;set;} = new();
     public List<Shortcut> Shortcuts { get; set; } = [new() { Title="Google", Url="https://www.google.com/" },new(){Title="YouTube",Url="https://www.youtube.com/"},new(){Title="Gmail",Url="https://mail.google.com/"},new(){Title="GitHub",Url="https://github.com/"}];
     public List<Shortcut> Bookmarks { get; set; } = [];
     public void Normalize()
     {
+        Appearance ??= new(); Appearance.Normalize();
         Workspaces ??= [];
         Workspaces.RemoveAll(w => w is null);
         if (Workspaces.Count == 0) Workspaces.Add(new());
@@ -42,7 +44,7 @@ public class BrowserState
         foreach (var w in Workspaces)
         {
             w.Id = UniqueId(w.Id, workspaceIds);
-            w.Name = ValidTitle(w.Name, "Workspace");
+            w.Name = ValidTitle(w.Name, "Space");
             w.Color=AppearanceCatalog.NormalizeColor(w.Color,true); w.Icon=AppearanceCatalog.NormalizeIcon(w.Icon,true);
             w.Tabs ??= []; w.Groups ??= [];
             w.Tabs.RemoveAll(t => t is null);

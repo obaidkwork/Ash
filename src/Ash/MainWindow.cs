@@ -16,7 +16,7 @@ using ShapePath=System.Windows.Shapes.Path;
 namespace Ash;
 public sealed class MainWindow : Window
 {
-    static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+    static Brush B(string hex) => AshTheme.Paint(hex);
     static readonly Brush Chrome=B("#212328"), Page=B("#232730"), Bar=B("#27292e"), Shelf=B("#30333a"), Hover=B("#3b3e46"), Selected=B("#393646"), Text=B("#efeff5"), Muted=B("#bbbeca"), Dim=B("#9396a5"), AddressSurface=B("#17191f"), Card=B("#30323a"), Subtle=B("#2b2d35"), Accent=B("#b0a0ff");
     static readonly Dictionary<string,string> Symbols = new(){
         ["sidebar"]="M3 4H21V20H3Z M9 4V20", ["back"]="M14 6L8 12L14 18", ["forward"]="M10 6L16 12L10 18", ["reload"]="M20 5v5h-5M20 10a8 8 0 1 0-.9 8", ["star"]="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z", ["extensions"]="M4 7H8V5A2.5 2.5 0 0 1 13 5V7H17V11H19A2.5 2.5 0 0 1 19 16H17V20H13V18A2.5 2.5 0 0 0 8 18V20H4V15H6A2 2 0 1 0 6 11H4Z", ["download"]="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4", ["menu"]="M4 12H6 M11 12H13 M18 12H20", ["search"]="M16.5 10.5A6 6 0 1 1 4.5 10.5A6 6 0 1 1 16.5 10.5 M15 15L21 21", ["briefcase"]="M3 7H21V20H3Z M8 7V4H16V7 M3 12H21", ["mail"]="M3 5H21V19H3Z M3 5L12 12L21 5", ["calendar"]="M4 5H20V21H4Z M8 3V7 M16 3V7 M4 10H20 M8 14H10", ["play"]="M8 4L20 12L8 20Z", ["square"]="M6 6H18V18H6Z", ["lock"]="M5.5 10H18.5V21H5.5Z M8 10V7A4 4 0 0 1 16 7V10 M12 14V17", ["plus"]="M12 5V19 M5 12H19", ["close"]="M6 6L18 18 M18 6L6 18", ["min"]="M5 12H19", ["max"]="M5 5H19V19H5Z", ["restore"]="M8 5H19V16 M5 8H16V19H5Z", ["chevron"]="M7 9L12 14L17 9", ["right"]="M9 6L15 12L9 18", ["folder"]="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", ["home"]="M3 11L12 3 21 11M5 10V21H19V10M9 21V15H15V21", ["code"]="M8 7L3 12 8 17M16 7L21 12 16 17M14 4L10 20", ["palette"]="M12 3A9 9 0 1 0 12 21H14A2 2 0 0 0 14 17A2 2 0 0 1 16 15H19A2 2 0 0 0 21 13A9 9 0 0 0 12 3Z M7 10L7.1 10 M11 7L11.1 7 M15 8L15.1 8", ["globe"]="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3 M3 12H21 M12 3C6 7 6 17 12 21 M12 3C18 7 18 17 12 21"};
@@ -28,7 +28,7 @@ public sealed class MainWindow : Window
     readonly Border sideHost=new(){Width=0,ClipToBounds=true};
     readonly StackPanel tabList=new(), shortcuts=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
     readonly TextBlock tabCount=new(), pageTitle=new(), errorText=new(); readonly Image titleIcon=new();
-    readonly TextBox address=new(); readonly TextBlock addressDisplay=new(); readonly ContentControl addressGlyph=new(); readonly Border newTab=new(), shelf=new(), error=new(); readonly Border toolbar=new();
+    readonly TextBox address=new(); readonly TextBlock addressDisplay=new(); readonly ContentControl addressGlyph=new(); readonly Border newTab=new(), shelf=new(), error=new(); readonly Border toolbar=new(); readonly Border greetingSurface=new();
     readonly Button back, forward, reload, star, download, maximize, sideToggle;
     readonly Border downloadBadge=new(){Width=13,Height=13,CornerRadius=new CornerRadius(7),Background=B("#7766ed"),BorderThickness=new Thickness(1),BorderBrush=B("#24262c"),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-2,-3,0),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly TextBlock downloadCount=Label("",8,Brushes.White,FontWeights.Bold,true);
@@ -44,7 +44,7 @@ public sealed class MainWindow : Window
 
     public MainWindow(string directory)
     {
-        this.directory=directory; store=new StateStore(directory); state=store.Load();
+        this.directory=directory; store=new StateStore(directory); state=store.Load(); AshTheme.Apply(state.Appearance);
         saveTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(350)}; saveTimer.Tick+=(_,_)=>{saveTimer.Stop();Save();};
         Title="Ash"; Icon=appIcon; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
         Width=1408;Height=868;MinWidth=720;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
@@ -73,7 +73,7 @@ public sealed class MainWindow : Window
         StateChanged+=(_,_)=>frame.Visibility=WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
         newTab.Background=Page; var greeting=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         greeting.Children.Add(new Image{Source=appIcon,Width=64,Height=64,Margin=new Thickness(0,0,0,25)});
-        greeting.Children.Add(Label("Where to next?",36,B("#eff0f9"),FontWeights.Medium,true));var tagline=Label("A little more room for what matters.",14,B("#aeb1c5"),FontWeights.Normal,true);tagline.Margin=new Thickness(0,8,0,0);greeting.Children.Add(tagline);newTab.Child=greeting;
+        greeting.Children.Add(Label("Where to next?",36,B("#eff0f9"),FontWeights.Medium,true));var tagline=Label("A little more room for what matters.",14,B("#aeb1c5"),FontWeights.Normal,true);tagline.Margin=new Thickness(0,8,0,0);greeting.Children.Add(tagline);greetingSurface.Child=greeting;greetingSurface.HorizontalAlignment=HorizontalAlignment.Center;greetingSurface.VerticalAlignment=VerticalAlignment.Center;greetingSurface.CornerRadius=new CornerRadius(14);greetingSurface.Padding=new Thickness(25,20,25,20);newTab.Child=greetingSurface;ApplyWallpaper();
         error.Background=Page;error.Visibility=Visibility.Collapsed;var errorStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,MaxWidth=460};errorText.FontSize=15;errorText.Foreground=Text;errorText.TextWrapping=TextWrapping.Wrap;errorText.TextAlignment=TextAlignment.Center;errorStack.Children.Add(errorText);errorStack.Children.Add(ActionButton("Try again",()=>_ = Retry(),new Thickness(0,18,0,0)));error.Child=errorStack;
         shelf.Background=Shelf;shelf.CornerRadius=new CornerRadius(14);shelf.Width=112;shelf.MaxWidth=656;shelf.Height=94;shelf.HorizontalAlignment=HorizontalAlignment.Center;shelf.VerticalAlignment=VerticalAlignment.Bottom;shelf.Margin=new Thickness(0,0,0,32);shelf.Padding=new Thickness(0,14,0,0);shelf.Child=shortcuts;shortcuts.VerticalAlignment=VerticalAlignment.Top;
         toolbar.Background=Bar;toolbar.CornerRadius=new CornerRadius(12);toolbar.Width=706;toolbar.MaxWidth=706;toolbar.Height=42;toolbar.HorizontalAlignment=HorizontalAlignment.Center;toolbar.VerticalAlignment=VerticalAlignment.Bottom;toolbar.Margin=new Thickness(12,0,12,16);toolbar.Padding=new Thickness(7,6,7,6);toolbar.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=15,ShadowDepth=3,Opacity=.28,Color=Colors.Black};
@@ -98,7 +98,7 @@ public sealed class MainWindow : Window
         address.PreviewKeyDown+=async(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;await NavigateInput(address.Text);}else if(e.Key==Key.Escape){e.Handled=true;RefreshAddress(true);Keyboard.ClearFocus();}};
         AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler(OutsideSidebar),true);
         PreviewKeyDown+=Keys;Closing+=(_,_)=>{closing=true;saveTimer.Stop();Save();};Closed+=(_,_)=>{foreach(var v in views.Values)try{v.Dispose();}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}views.Clear();};
-        BuildSidebar();SetSidebar(state.SidebarOpen);chromeReady=true;RenderShortcuts();
+        BuildSidebar();SetSidebar(state.SidebarOpen);chromeReady=true;ApplyGlassTreatment();RenderShortcuts();
         Loaded+=async(_,_)=>{
             if(store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");
             else if(store.LoadFailed)MessageBox.Show(this,"Your session file couldn't be read. Ash will preserve it before saving a new session.","Ash");
@@ -152,7 +152,7 @@ public sealed class MainWindow : Window
         return IntPtr.Zero;
     }
     static readonly ControlTemplate ButtonSkin=AshVisuals.ButtonTemplate(8), TileSkin=AshVisuals.ButtonTemplate(10);
-    static Button IconButton(string name,string help,Action action,double width=32,double height=32){var b=new Button{Content=Glyph(name,Text,16),Width=width,Height=height,HorizontalContentAlignment=HorizontalAlignment.Center,Background=Brushes.Transparent,Foreground=Text,Template=ButtonSkin,ToolTip=help,Cursor=Cursors.Hand};System.Windows.Automation.AutomationProperties.SetName(b,help);b.Click+=(_,_)=>action();return b;}
+    static Button IconButton(string name,string help,Action action,double width=32,double height=32){var b=new Button{Content=Glyph(name,Text,16),Width=width,Height=height,HorizontalContentAlignment=HorizontalAlignment.Center,Background=Brushes.Transparent,Foreground=Text,Template=ButtonSkin,ToolTip=help,Cursor=Cursors.Hand};ToolTipService.SetInitialShowDelay(b,450);ToolTipService.SetShowDuration(b,7000);ToolTipService.SetPlacement(b,PlacementMode.Top);ToolTipService.SetVerticalOffset(b,-12);System.Windows.Automation.AutomationProperties.SetName(b,help);b.Click+=(_,_)=>action();return b;}
     static Button ActionButton(string title,Action action,Thickness? margin=null){var b=new Button{Content=title,Foreground=Text,Background=Hover,Height=34,HorizontalContentAlignment=HorizontalAlignment.Center,Template=ButtonSkin,Margin=margin??new Thickness(0),Padding=new Thickness(10,0,10,0),Cursor=Cursors.Hand};b.Click+=(_,_)=>action();return b;}
     void ToggleMaximize()=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
     void SetSidebar(bool open,bool dismissMenu=true)
@@ -177,20 +177,20 @@ public sealed class MainWindow : Window
         if(tabList.Parent is ScrollViewer old)old.Content=null;
         side.Children.Clear();side.RowDefinitions.Clear();side.RowDefinitions.Add(new RowDefinition{Height=new GridLength(44)});side.RowDefinitions.Add(new RowDefinition());side.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         var header=new DockPanel{Margin=new Thickness(11,0,10,0)};
-        var more=IconButton("menu","Tab menu",()=>{},25,28);more.Click+=(_,_)=>OpenMenu(Menu(new("New tab",()=>_ = AddTab()),new("Create workspace",CreateWorkspace),new("Toggle sidebar",()=>SetSidebar(false))),more,false);
+        var more=IconButton("menu","Tab menu",()=>{},25,28);more.Click+=(_,_)=>OpenMenu(Menu(new("New tab",()=>_ = AddTab(),"Ctrl+T"),new("Create space",CreateWorkspace),new("Toggle sidebar",()=>SetSidebar(false),"Ctrl+B")),more,false);
         DockPanel.SetDock(more,Dock.Right);header.Children.Add(more);header.Children.Add(Label("Open tabs",13.5,Text,FontWeights.SemiBold));side.Children.Add(header);
         var scroller=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=tabList,Margin=new Thickness(9,0,15,0)};Grid.SetRow(scroller,1);side.Children.Add(scroller);
         var bottom=new StackPanel{Margin=new Thickness(8,8,16,17)};
         bottom.Children.Add(new Border{Height=1,Background=B("#3b3d43"),Margin=new Thickness(0,0,0,8)});
-        bottom.Children.Add(Label("WORKSPACES",10,Dim,FontWeights.SemiBold));
+        bottom.Children.Add(Label("SPACES",10,Dim,FontWeights.SemiBold));
         var workspaceRow=new DockPanel();
         var caret=Glyph("chevron",Muted,13);DockPanel.SetDock(caret,Dock.Right);workspaceRow.Children.Add(caret);
         var badge=AppearanceBadge(Work.Icon,AppearanceCatalog.WorkspaceColor(Work.Color),24,14);badge.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(badge,Dock.Left);workspaceRow.Children.Add(badge);
-        var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};names.Children.Add(Label(Work.Name,12,Text,FontWeights.SemiBold));names.Children.Add(Label(state.Workspaces.Count==1?"1 workspace":$"{state.Workspaces.Count} workspaces",10,B("#abb0bf"),FontWeights.Normal));workspaceRow.Children.Add(names);
+        var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};names.Children.Add(Label(Work.Name,12,Text,FontWeights.SemiBold));names.Children.Add(Label(state.Workspaces.Count==1?"1 space":$"{state.Workspaces.Count} spaces",10,B("#abb0bf"),FontWeights.Normal));workspaceRow.Children.Add(names);
         var workspaceButton=CardButton(workspaceRow,Card,42,()=>{});workspaceButton.Margin=new Thickness(0,8,0,7);
-        workspaceButton.ToolTip="Switch or customize workspaces";
+        workspaceButton.ToolTip="Switch or customize spaces";
         workspaceButton.Click+=(_,_)=>{
-            var menu=Menu();MenuHeading(menu,"Workspaces");
+            var menu=Menu();MenuHeading(menu,"Spaces");
             foreach(var w in state.Workspaces)
             {
                 var header=new DockPanel();var icon=AppearanceBadge(w.Icon,AppearanceCatalog.WorkspaceColor(w.Color),22,13);icon.Margin=new Thickness(0,0,10,0);DockPanel.SetDock(icon,Dock.Left);header.Children.Add(icon);
@@ -198,10 +198,10 @@ public sealed class MainWindow : Window
                 header.Children.Add(Label(w.Name,12,Text,FontWeights.Medium));
                 var entry=Item(w.Name,()=>{if(w.Id==Work.Id)return;state.ActiveWorkspace=w.Id;BuildSidebar();_ = SelectTab(Active);QueueSave();});entry.Header=header;menu.Items.Add(entry);
             }
-            menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Customize workspace",()=>NextMenu(()=>CustomizeWorkspace(Work))));menu.Items.Add(Item("Create workspace",()=>NextMenu(CreateWorkspace)));OpenMenu(menu,workspaceButton);
+            menu.Items.Add(AshVisuals.Divider());menu.Items.Add(Item("Customize space",()=>NextMenu(()=>CustomizeWorkspace(Work))));menu.Items.Add(Item("Create space",()=>NextMenu(CreateWorkspace)));OpenMenu(menu,workspaceButton);
         };
-        workspaceButton.ContextMenu=Menu(new MenuEntry("Customize workspace",()=>CustomizeWorkspace(Work)));bottom.Children.Add(workspaceButton);
-        var addWorkspace=new DockPanel();var wp=Glyph("plus",Accent,15);wp.Margin=new Thickness(4,0,10,0);DockPanel.SetDock(wp,Dock.Left);addWorkspace.Children.Add(wp);addWorkspace.Children.Add(Label("Create workspace",11.5,Muted,FontWeights.Medium));bottom.Children.Add(CardButton(addWorkspace,Subtle,38,CreateWorkspace));Grid.SetRow(bottom,2);side.Children.Add(bottom);RenderTabs();
+        workspaceButton.ContextMenu=Menu(new MenuEntry("Customize space",()=>CustomizeWorkspace(Work)));bottom.Children.Add(workspaceButton);
+        var addWorkspace=new DockPanel();var wp=Glyph("plus",Accent,15);wp.Margin=new Thickness(4,0,10,0);DockPanel.SetDock(wp,Dock.Left);addWorkspace.Children.Add(wp);addWorkspace.Children.Add(Label("Create space",11.5,Muted,FontWeights.Medium));bottom.Children.Add(CardButton(addWorkspace,Subtle,38,CreateWorkspace));Grid.SetRow(bottom,2);side.Children.Add(bottom);RenderTabs();
     }
     void RenderTabs()
     {
@@ -224,10 +224,10 @@ public sealed class MainWindow : Window
             var heading=Label("UNGROUPED",10,Dim,FontWeights.SemiBold);heading.Margin=new Thickness(3,Work.Groups.Count>0?20:4,0,9);tabList.Children.Add(heading);
             foreach(var t in Work.Tabs.Where(t=>t.GroupId==null))AddRow(t,false);
         }
-        var addRow=new DockPanel();var shortcut=Label("Ctrl+T",10,Dim,FontWeights.Normal);DockPanel.SetDock(shortcut,Dock.Right);addRow.Children.Add(shortcut);
+        var addRow=new DockPanel();var shortcut=Label("CTRL+T",9,Dim,FontWeights.Medium);DockPanel.SetDock(shortcut,Dock.Right);addRow.Children.Add(shortcut);
         var plus=Glyph("plus",Muted,13);plus.Margin=new Thickness(2,0,10,0);DockPanel.SetDock(plus,Dock.Left);addRow.Children.Add(plus);addRow.Children.Add(Label("New tab",11.5,Muted,FontWeights.Normal));
         var newTabButton=CardButton(addRow,Subtle,32,()=>_ = AddTab());newTabButton.Margin=new Thickness(0,10,0,0);tabList.Children.Add(newTabButton);
-        tabCount.Text=state.Workspaces.Sum(w=>w.Tabs.Count).ToString();tabCount.ToolTip=$"{tabCount.Text} open tabs across workspaces";
+        tabCount.Text=state.Workspaces.Sum(w=>w.Tabs.Count).ToString();tabCount.ToolTip=$"{tabCount.Text} open tabs across spaces";
     }
     void AddRow(BrowserTab tab,bool grouped)
     {
@@ -241,14 +241,14 @@ public sealed class MainWindow : Window
         var label=Label(tab.Title,11.5,tab.Id==Active.Id?Text:Muted,FontWeights.Normal);Grid.SetColumn(label,1);g.Children.Add(label);
         var x=IconButton("close","Close tab",()=>CloseTab(tab),22,24);x.Content=Glyph("close",Dim,13);Grid.SetColumn(x,2);g.Children.Add(x);
         row.MouseEnter+=(_,_)=>{if(tab.Id!=Active.Id)AshVisuals.FadeBrush(row,Hover);};row.MouseLeave+=(_,_)=>AshVisuals.FadeBrush(row,tab.Id==Active.Id?Selected:Brushes.Transparent);row.MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is DependencyObject d&&AncestorButton(d))return;e.Handled=true;_ = SelectTab(tab);};row.ToolTip=tab.Url.Length>0?tab.Url:tab.Title;
-        var cm=Menu(new("New tab",()=>_ = AddTab()),new("New group",()=>CreateGroup(tab)));
+        var cm=Menu(new("New tab",()=>_ = AddTab(),"Ctrl+T"),new("New group",()=>CreateGroup(tab)));
         foreach(var group in Work.Groups)cm.Items.Add(Item("Move to "+group.Name,()=>{tab.GroupId=group.Id;group.Collapsed=false;RenderTabs();QueueSave();}));if(tab.GroupId!=null)cm.Items.Add(Item("Remove from group",()=>{tab.GroupId=null;RenderTabs();QueueSave();}));cm.Items.Add(AshVisuals.Divider());cm.Items.Add(Item("Close tab",()=>CloseTab(tab)));row.ContextMenu=cm;tabList.Children.Add(row);
     }
     static Border AppearanceBadge(string icon,string color,double size,double glyphSize)
     {
-        var badge=new Border{Width=size,Height=size,CornerRadius=new CornerRadius(size<=10?3:6),Background=B(color),VerticalAlignment=VerticalAlignment.Center};
+        var badge=new Border{Width=size,Height=size,CornerRadius=new CornerRadius(size<=10?3:6),Background=(Brush)new BrushConverter().ConvertFromString(color)!,VerticalAlignment=VerticalAlignment.Center};
         var c=(Color)ColorConverter.ConvertFromString(color);
-        var foreground=(.2126*c.R+.7152*c.G+.0722*c.B)>150?B("#25252b"):B("#eae8f5");
+        var foreground=(.2126*c.R+.7152*c.G+.0722*c.B)>150?(Brush)new BrushConverter().ConvertFromString("#25252b")!:(Brush)new BrushConverter().ConvertFromString("#eae8f5")!;
         if(icon!="dot")badge.Child=Glyph(icon,foreground,glyphSize);
         return badge;
     }
@@ -268,13 +268,13 @@ public sealed class MainWindow : Window
     }
     void CustomizeWorkspace(Workspace workspace)
     {
-        var dialog=Appearance("Customize workspace",workspace.Name,workspace.Color,workspace.Icon,true,"#61538b");
+        var dialog=Appearance("Customize space",workspace.Name,workspace.Color,workspace.Icon,true,"#61538b");
         if(dialog.ShowDialog()!=true)return;
         workspace.Name=dialog.ResultName;workspace.Color=dialog.ResultColor;workspace.Icon=dialog.ResultIcon;BuildSidebar();QueueSave();
     }
     void CreateWorkspace()
     {
-        var dialog=Appearance("Create workspace","Workspace","#61538b","briefcase",true,"#61538b");
+        var dialog=Appearance("Create space","Space","#61538b","briefcase",true,"#61538b");
         if(dialog.ShowDialog()!=true)return;
         var w=new Workspace{Name=dialog.ResultName,Color=dialog.ResultColor,Icon=dialog.ResultIcon};w.ActiveTab=w.Tabs[0].Id;state.Workspaces.Add(w);state.ActiveWorkspace=w.Id;BuildSidebar();_ = SelectTab(Active);QueueSave();
     }
@@ -366,13 +366,13 @@ public sealed class MainWindow : Window
     void RefreshNavigation(){back.IsEnabled=Core?.CanGoBack==true;forward.IsEnabled=Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=Address.IsWeb(Active.Url);star.Background=state.Bookmarks.Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
     void RefreshChrome(bool force){bool blank=string.IsNullOrEmpty(Active.Url);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank?Visibility.Visible:Visibility.Collapsed;if(enteringBlank){AshVisuals.Appear(newTab,0);AshVisuals.Appear(shelf,6);}error.Visibility=errors.TryGetValue(Active.Id,out var message)?Visibility.Visible:Visibility.Collapsed;errorText.Text=message??"";RefreshAddress(force);RefreshTitle();RefreshNavigation();RenderTabs();}
     void ToggleBookmark(){if(!Address.IsWeb(Active.Url))return;var found=state.Bookmarks.FirstOrDefault(b=>b.Url==Active.Url);if(found==null)state.Bookmarks.Add(new(){Title=Active.Title,Url=Active.Url});else state.Bookmarks.Remove(found);RefreshNavigation();QueueSave();}
-    record MenuEntry(string Label,Action Action);
-    static MenuItem Item(string label,Action action){var item=new MenuItem{Header=Label(label,12,Text,FontWeights.Normal),Foreground=Text};System.Windows.Automation.AutomationProperties.SetName(item,label);item.Click+=(_,_)=>action();return item;}
-    static ContextMenu Menu(params MenuEntry[] entries){var m=AshVisuals.Menu();foreach(var entry in entries)m.Items.Add(Item(entry.Label,entry.Action));return m;}
+    record MenuEntry(string Label,Action Action,string? Shortcut=null);
+    static MenuItem Item(string label,Action action,string? shortcut=null){var item=new MenuItem{Header=Label(label,12,Text,FontWeights.Normal),Foreground=Text,InputGestureText=shortcut?.ToUpperInvariant()??""};System.Windows.Automation.AutomationProperties.SetName(item,label);item.Click+=(_,_)=>action();return item;}
+    static ContextMenu Menu(params MenuEntry[] entries){var m=AshVisuals.Menu();foreach(var entry in entries)m.Items.Add(Item(entry.Label,entry.Action,entry.Shortcut));return m;}
     void DismissMenu(){if(openMenu!=null)openMenu.IsOpen=false;openMenu=null;openMenuAnchor=null;}
     void OpenMenu(ContextMenu m,FrameworkElement anchor,bool above=true)
     {
-        DismissMenu();openMenu=m;openMenuAnchor=anchor;m.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,m)){openMenu=null;openMenuAnchor=null;}};AshVisuals.Open(m,anchor,above);
+        DismissMenu();openMenu=m;openMenuAnchor=anchor;m.Closed+=(_,_)=>{if(ReferenceEquals(openMenu,m)){openMenu=null;openMenuAnchor=null;}};AshVisuals.Open(m,anchor,above,IsInside(anchor,toolbar)?18:IsInside(anchor,shelf)?16:12);
     }
     static void MenuHeading(ContextMenu menu,string title,string? subtitle=null)
     {
@@ -381,10 +381,10 @@ public sealed class MainWindow : Window
     void NextMenu(Action action)=>Dispatcher.BeginInvoke(action,DispatcherPriority.Input);
     void ShowMainMenu(Button anchor)
     {
-        var m=Menu(new("New tab     Ctrl+T",()=>_ = AddTab()),new("Toggle sidebar     Ctrl+B",()=>SetSidebar(!state.SidebarOpen)),new("Create workspace",CreateWorkspace));
+        var m=Menu(new("New tab",()=>_ = AddTab(),"Ctrl+T"),new("Toggle sidebar",()=>SetSidebar(!state.SidebarOpen),"Ctrl+B"),new("Create space",CreateWorkspace));
         if(Address.IsWeb(Active.Url))m.Items.Add(Item("Add current page to shortcuts",()=>{state.Shortcuts.Add(new(){Title=Active.Title,Url=Active.Url});RenderShortcuts();QueueSave();}));
         m.Items.Add(Item("Bookmarks",()=>NextMenu(()=>{var book=Menu();MenuHeading(book,"Bookmarks");foreach(var s in state.Bookmarks)book.Items.Add(Item(s.Title,()=>_ = AddTab(s.Url)));if(state.Bookmarks.Count==0)book.Items.Add(new MenuItem{Header="No bookmarks yet",IsEnabled=false});OpenMenu(book,anchor);})));
-        m.Items.Add(AshVisuals.Divider());m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates)));m.Items.Add(Item("About Ash",()=>ShowAbout(anchor)));OpenMenu(m,anchor);
+        m.Items.Add(AshVisuals.Divider());m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates)));m.Items.Add(Item("Change appearance",()=>NextMenu(ShowAppearance)));m.Items.Add(Item("About Ash Browser",()=>NextMenu(()=>new AboutWindow(this).ShowDialog())));OpenMenu(m,anchor);
     }
     void ShowUpdates()
     {
@@ -392,7 +392,30 @@ public sealed class MainWindow : Window
         var dialog=new UpdateWindow(this,directory,new Version(current.Major,current.Minor,current.Build));
         if(dialog.ShowDialog()==true)Close();
     }
-    void ShowAbout(Button anchor)=>NextMenu(()=>{var m=Menu();MenuHeading(m,"Ash "+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"Developer preview • Chromium-based Microsoft Edge WebView2");m.Items.Add(new MenuItem{Header=new TextBlock{Text="Workspaces organize tabs and share browsing data. Site permissions and extension installation are disabled in this preview.",TextWrapping=TextWrapping.Wrap,MaxWidth=274,Foreground=Muted},IsEnabled=false});OpenMenu(m,anchor);});
+    void ApplyWallpaper()
+    {
+        var wallpaper=WallpaperFiles.Load(directory,state.Appearance.Wallpaper);
+        newTab.Background=wallpaper!=null?new ImageBrush(wallpaper){Stretch=Stretch.UniformToFill}:state.Appearance.Theme=="Glass"?
+            new LinearGradientBrush((Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#151923",state.Appearance.Tint,.12)),(Color)ColorConverter.ConvertFromString(BrowserPalette.Mix("#303e51",state.Appearance.Tint,.30)),38):Page;
+        greetingSurface.Background=wallpaper==null?Brushes.Transparent:B("#212328");
+        greetingSurface.Opacity=1;
+    }
+    void ApplyGlassTreatment()
+    {
+        bool glass=state.Appearance.Theme=="Glass";
+        toolbar.BorderThickness=glass?new Thickness(1):new Thickness(0);
+        toolbar.BorderBrush=glass?new SolidColorBrush((Color)ColorConverter.ConvertFromString("#656d7486")):Brushes.Transparent;
+        toolbar.Padding=glass?new Thickness(6,5,6,5):new Thickness(7,6,7,6);
+        shelf.BorderThickness=glass?new Thickness(1):new Thickness(0);
+        shelf.BorderBrush=toolbar.BorderBrush;shelf.Padding=new Thickness(0,glass?13:14,0,0);
+    }
+    void ShowAppearance()
+    {
+        var dialog=new BrowserAppearanceWindow(this,directory,state.Appearance);
+        if(dialog.ShowDialog()!=true)return;
+        state.Appearance=dialog.Result;AshTheme.Apply(state.Appearance);
+        ApplyWallpaper();ApplyGlassTreatment();BuildSidebar();SetSidebar(state.SidebarOpen);RenderShortcuts();RefreshChrome(true);Save();
+    }
     void ShowExtensions(Button anchor)
     {
         var m=Menu();MenuHeading(m,"Extensions","Your browser extensions will appear here.");
@@ -466,7 +489,7 @@ public sealed class MainWindow : Window
         {
             button.Content=s.Title switch{"YouTube"=>Glyph("play",B("#ff7779"),24),"Gmail"=>Glyph("mail",B("#8cb9ef"),22),"Calendar"=>Glyph("calendar",B("#a2d2aa"),22),"GitHub"=>Label("⌘",19,B("#d4c7fc"),FontWeights.Bold,true),_=>Label(s.Title.Length>0?s.Title[..1].ToUpperInvariant():"?",19,s.Title=="Google"?B("#e7c579"):s.Title=="GitHub"?B("#d4c7fc"):Text,FontWeights.Bold,true)};button.Click+=(_,_)=>_ = NavigateInput(s.Url);
         }
-        button.ContextMenu=ShortcutMenu(s);return button;
+        button.ContextMenuOpening+=(_,e)=>{e.Handled=true;OpenMenu(ShortcutMenu(s),button);};button.ContextMenu=ShortcutMenu(s);return button;
     }
     void AddShortcut(Shortcut? folder){var name=Prompt("Add shortcut","Name");if(string.IsNullOrWhiteSpace(name))return;var url=Prompt("Add shortcut","Web address","https://");if(url==null)return;if(!Address.IsWeb(url)){MessageBox.Show(this,"Enter a complete HTTP or HTTPS address.","Ash");return;}(folder?.Children??state.Shortcuts).Add(new(){Title=name.Trim(),Url=new Uri(url).AbsoluteUri});RenderShortcuts();QueueSave();}
     string? Prompt(string title,string label,string initial="") {var w=new Window{Title=title,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=372,Height=194,FontFamily=FontFamily,ResizeMode=ResizeMode.NoResize,Background=Chrome,Foreground=Text,Icon=appIcon,ShowInTaskbar=false};var stack=new StackPanel{Margin=new Thickness(20)};stack.Children.Add(Label(label,12,Muted,FontWeights.Medium));var field=new TextBox{Text=initial,Background=Hover,Foreground=Text,BorderThickness=new Thickness(0),Margin=new Thickness(0,10,0,13),Padding=new Thickness(8),Height=32};stack.Children.Add(field);var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};var cancel=ActionButton("Cancel",()=>w.DialogResult=false);cancel.Width=95;cancel.IsCancel=true;var ok=ActionButton("Save",()=>w.DialogResult=true,new Thickness(8,0,0,0));ok.Width=95;ok.IsDefault=true;buttons.Children.Add(cancel);buttons.Children.Add(ok);stack.Children.Add(buttons);w.Content=stack;w.Loaded+=(_,_)=>{field.Focus();field.SelectAll();};return w.ShowDialog()==true?field.Text:null;}

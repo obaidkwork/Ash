@@ -13,7 +13,7 @@ internal sealed class UpdateWindow:Window
 {
     readonly UpdaterClient client=new();readonly CancellationTokenSource cancellation=new();readonly TextBlock status=new(),detail=new();readonly TextBox notes=new();readonly Button action=new();readonly ProgressBar progress=new();
     readonly Version current;readonly string directory;UpdateRelease? release;string? downloaded;bool busy;bool startingSetup;
-    static Brush B(string value)=>(Brush)new BrushConverter().ConvertFromString(value)!;
+    static Brush B(string value)=>AshTheme.Paint(value);
     public UpdateWindow(Window owner,string directory,Version current)
     {
         this.directory=directory;this.current=current;Title="Ash updates";Owner=owner;WindowStartupLocation=WindowStartupLocation.CenterOwner;Width=470;Height=366;ResizeMode=ResizeMode.NoResize;WindowStyle=WindowStyle.None;ShowInTaskbar=false;

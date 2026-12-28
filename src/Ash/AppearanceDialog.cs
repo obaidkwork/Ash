@@ -12,7 +12,7 @@ internal sealed class AppearanceDialog:Window
     readonly Grid preview=new();
     readonly List<(Button Button,string Value)> colors=[],icons=[];
     readonly Func<string,Brush,double,FrameworkElement> glyph;
-    static Brush B(string hex)=>(Brush)new BrushConverter().ConvertFromString(hex)!;
+    static Brush B(string hex)=>AshTheme.Paint(hex);
     public string ResultName=>this.field.Text.Trim();
     public string ResultColor=>color;public string ResultIcon=>icon;
     public AppearanceDialog(Window owner,string title,string name,string color,string icon,bool workspace,string fallbackColor,Func<string,Brush,double,FrameworkElement> glyph)
@@ -30,7 +30,7 @@ internal sealed class AppearanceDialog:Window
         var options=workspace?AppearanceCatalog.Colors:new[]{("Automatic","")}.Concat(AppearanceCatalog.Colors).ToArray();
         foreach(var (label,value) in options)
         {
-            var tile=new Border{Width=20,Height=20,CornerRadius=new CornerRadius(6),Background=B(value.Length==0?fallbackColor:value)};
+            var tile=new Border{Width=20,Height=20,CornerRadius=new CornerRadius(6),Background=(Brush)new BrushConverter().ConvertFromString(value.Length==0?fallbackColor:value)!};
             var button=Button(tile,34,34,()=>{this.color=value;Refresh();});button.Margin=new Thickness(0,0,5,4);button.ToolTip=label;System.Windows.Automation.AutomationProperties.SetName(button,label);colors.Add((button,value));swatches.Children.Add(button);
         }
         panel.Children.Add(Heading("ICON"));
@@ -55,8 +55,8 @@ internal sealed class AppearanceDialog:Window
     {
         foreach(var (button,value) in colors)button.Background=B(value==color?"#555169":"#30323a");
         foreach(var (button,value) in icons)button.Background=B(value==icon?"#555169":"#30323a");
-        preview.Children.Clear();var brush=B(color.Length==0?fallbackColor:color);var badge=new Border{Background=brush,CornerRadius=new CornerRadius(10)};
-        if(icon!="dot"){var c=(Color)ColorConverter.ConvertFromString(color.Length==0?fallbackColor:color);badge.Child=glyph(icon,(.2126*c.R+.7152*c.G+.0722*c.B)>150?B("#25252b"):B("#eae8f5"),23);}
+        preview.Children.Clear();var brush=(Brush)new BrushConverter().ConvertFromString(color.Length==0?fallbackColor:color)!;var badge=new Border{Background=brush,CornerRadius=new CornerRadius(10)};
+        if(icon!="dot"){var c=(Color)ColorConverter.ConvertFromString(color.Length==0?fallbackColor:color);badge.Child=glyph(icon,(.2126*c.R+.7152*c.G+.0722*c.B)>150?(Brush)new BrushConverter().ConvertFromString("#25252b")!:(Brush)new BrushConverter().ConvertFromString("#eae8f5")!,23);}
         preview.Children.Add(badge);
     }
 }

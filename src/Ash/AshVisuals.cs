@@ -12,7 +12,8 @@ namespace Ash;
 
 internal static class AshVisuals
 {
-    static Brush Paint(string value) => (Brush)new BrushConverter().ConvertFromString(value)!;
+    static Brush Paint(string value) => AshTheme.Paint(value);
+    static void Theme(FrameworkElementFactory f,DependencyProperty p,string hex)=>f.SetResourceReference(p,AshTheme.Resource(hex));
     static Binding Parent(string property) => new(property){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)};
     public static bool Motion => SystemParameters.ClientAreaAnimation && SystemParameters.MenuAnimation;
     public static void Appear(UIElement element, double fromY=5)
@@ -43,7 +44,7 @@ internal static class AshVisuals
     static Style CreateKeyboardCue()
     {
         var style=new Style(typeof(Control));var template=new ControlTemplate(typeof(Control));
-        var line=new FrameworkElementFactory(typeof(Border));line.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));line.SetValue(Border.BorderBrushProperty,Paint("#9094a0"));line.SetValue(Border.BorderThicknessProperty,new Thickness(1));line.SetValue(FrameworkElement.MarginProperty,new Thickness(1));line.SetValue(UIElement.IsHitTestVisibleProperty,false);template.VisualTree=line;
+        var line=new FrameworkElementFactory(typeof(Border));line.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));Theme(line,Border.BorderBrushProperty,"#9094a0");line.SetValue(Border.BorderThicknessProperty,new Thickness(1));line.SetValue(FrameworkElement.MarginProperty,new Thickness(1));line.SetValue(UIElement.IsHitTestVisibleProperty,false);template.VisualTree=line;
         style.Setters.Add(new Setter(Control.TemplateProperty,template));return style;
     }
     public static Style ButtonStyle()
@@ -55,7 +56,7 @@ internal static class AshVisuals
         var t=new ControlTemplate(typeof(Button));
         var outer=new FrameworkElementFactory(typeof(Border));outer.SetValue(Border.CornerRadiusProperty,new CornerRadius(radius));outer.SetBinding(Border.BackgroundProperty,Parent("Background"));
         var g=new FrameworkElementFactory(typeof(Grid));outer.AppendChild(g);
-        var overlay=new FrameworkElementFactory(typeof(Border));overlay.Name="Highlight";overlay.SetValue(Border.CornerRadiusProperty,new CornerRadius(radius));overlay.SetValue(Border.BackgroundProperty,Paint("#51545f"));overlay.SetValue(UIElement.OpacityProperty,0d);g.AppendChild(overlay);
+        var overlay=new FrameworkElementFactory(typeof(Border));overlay.Name="Highlight";overlay.SetValue(Border.CornerRadiusProperty,new CornerRadius(radius));Theme(overlay,Border.BackgroundProperty,"#51545f");overlay.SetValue(UIElement.OpacityProperty,0d);g.AppendChild(overlay);
         var cp=new FrameworkElementFactory(typeof(ContentPresenter));cp.SetBinding(ContentPresenter.HorizontalAlignmentProperty,Parent("HorizontalContentAlignment"));cp.SetBinding(ContentPresenter.MarginProperty,Parent("Padding"));cp.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);g.AppendChild(cp);
         t.VisualTree=outer;
         var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.EnterActions.Add(Alpha("Highlight",.65,140));hover.ExitActions.Add(Alpha("Highlight",0,140));t.Triggers.Add(hover);
@@ -66,7 +67,7 @@ internal static class AshVisuals
     public static Separator Divider()
     {
         // Explicit style prevents the stock WPF menu separator template and double bevel.
-        var line=new FrameworkElementFactory(typeof(Border));line.SetValue(Border.BackgroundProperty,Paint("#3c3f47"));line.SetValue(FrameworkElement.HeightProperty,1d);line.SetValue(FrameworkElement.MarginProperty,new Thickness(10,5,10,5));line.SetValue(UIElement.SnapsToDevicePixelsProperty,true);
+        var line=new FrameworkElementFactory(typeof(Border));Theme(line,Border.BackgroundProperty,"#3c3f47");line.SetValue(FrameworkElement.HeightProperty,1d);line.SetValue(FrameworkElement.MarginProperty,new Thickness(10,5,10,5));line.SetValue(UIElement.SnapsToDevicePixelsProperty,true);
         var t=new ControlTemplate(typeof(Separator)){VisualTree=line};
         return new Separator{Template=t,Style=null,Margin=new Thickness(0),Padding=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Stretch,Focusable=false,IsHitTestVisible=false};
     }
@@ -79,11 +80,14 @@ internal static class AshVisuals
         var border=new FrameworkElementFactory(typeof(Border));border.Name="Panel";border.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));border.SetBinding(Border.BackgroundProperty,Parent("Background"));border.SetBinding(Border.BorderBrushProperty,Parent("BorderBrush"));border.SetBinding(Border.BorderThicknessProperty,Parent("BorderThickness"));border.SetBinding(Border.PaddingProperty,Parent("Padding"));
         var scroll=new FrameworkElementFactory(typeof(ScrollViewer));scroll.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty,ScrollBarVisibility.Auto);scroll.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty,ScrollBarVisibility.Disabled);scroll.SetValue(ScrollViewer.CanContentScrollProperty,false);scroll.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));border.AppendChild(scroll);shell.AppendChild(border);
         var pointer=new FrameworkElementFactory(typeof(Canvas));pointer.Name="Pointer";pointer.SetValue(UIElement.IsHitTestVisibleProperty,false);pointer.SetValue(Panel.ZIndexProperty,2);shell.AppendChild(pointer);template.VisualTree=shell;menu.Template=template;
-        var itemStyle=new Style(typeof(MenuItem));itemStyle.Setters.Add(new Setter(Control.ForegroundProperty,Paint("#efeff5")));itemStyle.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(11,6,11,6)));itemStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,32d));itemStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty,null));
+        var itemStyle=new Style(typeof(MenuItem));itemStyle.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension(AshTheme.Resource("#efeff5"))));itemStyle.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(11,6,11,6)));itemStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,32d));itemStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty,null));
         var itemTemplate=new ControlTemplate(typeof(MenuItem));
         var grid=new FrameworkElementFactory(typeof(Grid));grid.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
-        var highlight=new FrameworkElementFactory(typeof(Border));highlight.Name="RowHover";highlight.SetValue(Border.BackgroundProperty,Paint("#3b3e46"));highlight.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));highlight.SetValue(UIElement.OpacityProperty,0d);grid.AppendChild(highlight);
-        var header=new FrameworkElementFactory(typeof(ContentPresenter));header.SetValue(ContentPresenter.ContentSourceProperty,"Header");header.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);header.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);header.SetBinding(FrameworkElement.MarginProperty,Parent("Padding"));grid.AppendChild(header);itemTemplate.VisualTree=grid;
+        var highlight=new FrameworkElementFactory(typeof(Border));highlight.Name="RowHover";Theme(highlight,Border.BackgroundProperty,"#3b3e46");highlight.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));highlight.SetValue(UIElement.OpacityProperty,0d);grid.AppendChild(highlight);
+        var layout=new FrameworkElementFactory(typeof(DockPanel));layout.SetBinding(FrameworkElement.MarginProperty,Parent("Padding"));
+        var keys=new FrameworkElementFactory(typeof(TextBlock)); keys.SetValue(DockPanel.DockProperty,Dock.Right);keys.SetBinding(TextBlock.TextProperty,Parent("InputGestureText"));keys.SetValue(TextBlock.FontSizeProperty,9d);keys.SetValue(TextBlock.FontWeightProperty,FontWeights.Medium);Theme(keys,TextBlock.ForegroundProperty,"#9396a5");keys.SetValue(FrameworkElement.MarginProperty,new Thickness(16,0,0,0));keys.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);keys.Name="Shortcut";layout.AppendChild(keys);
+        var header=new FrameworkElementFactory(typeof(ContentPresenter));header.SetValue(ContentPresenter.ContentSourceProperty,"Header");header.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);header.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);layout.AppendChild(header);grid.AppendChild(layout);itemTemplate.VisualTree=grid;
+        var noKeys=new Trigger{Property=MenuItem.InputGestureTextProperty,Value=""};noKeys.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"Shortcut"));itemTemplate.Triggers.Add(noKeys);
         var hi=new Trigger{Property=MenuItem.IsHighlightedProperty,Value=true};hi.EnterActions.Add(Alpha("RowHover",1,115));hi.ExitActions.Add(Alpha("RowHover",0,115));itemTemplate.Triggers.Add(hi);
         var off=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};off.Setters.Add(new Setter(UIElement.OpacityProperty,.8));itemTemplate.Triggers.Add(off);
         itemStyle.Setters.Add(new Setter(Control.TemplateProperty,itemTemplate));menu.Resources.Add(typeof(MenuItem),itemStyle);
@@ -96,6 +100,22 @@ internal static class AshVisuals
         };
         menu.SizeChanged+=(_,_)=>{if(menu.IsOpen)menu.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>UpdatePointer(menu)));};
         return menu;
+    }
+    public static Style TooltipStyle()
+    {
+        var style=new Style(typeof(ToolTip));style.Setters.Add(new Setter(Control.FontFamilyProperty,new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI")));
+        style.Setters.Add(new Setter(Control.FontSizeProperty,11d));style.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension(AshTheme.Resource("#efeff5"))));
+        style.Setters.Add(new Setter(ToolTip.PlacementProperty,PlacementMode.Top));style.Setters.Add(new Setter(ToolTip.VerticalOffsetProperty,-8d));
+        style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty,340d));
+        var t=new ControlTemplate(typeof(ToolTip));var panel=new FrameworkElementFactory(typeof(Border));Theme(panel,Border.BackgroundProperty,"#292b31");Theme(panel,Border.BorderBrushProperty,"#42454e");panel.SetValue(Border.BorderThicknessProperty,new Thickness(1));panel.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));panel.SetValue(Border.PaddingProperty,new Thickness(10,6,10,6));panel.SetValue(UIElement.SnapsToDevicePixelsProperty,true);
+        var text=new FrameworkElementFactory(typeof(TextBlock));text.SetBinding(TextBlock.TextProperty,Parent("Content"));text.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);panel.AppendChild(text);t.VisualTree=panel;style.Setters.Add(new Setter(Control.TemplateProperty,t));return style;
+    }
+    public static Style ThinScrollbars()
+    {
+        // A real WPF Track preserves drag, page-click, mouse-wheel and keyboard scrolling.
+        AshTheme.Resource("#9396a5");
+        var dictionary=new ResourceDictionary{Source=new Uri("pack://application:,,,/Scrollbars.xaml")};
+        return (Style)dictionary["ThinScrollbars"];
     }
     static void UpdatePointer(ContextMenu menu)
     {
@@ -112,13 +132,20 @@ internal static class AshVisuals
         double y=above?menu.ActualHeight-9:1;
         foreach(var shape in new Shape[]{fill,edge}){Canvas.SetLeft(shape,x-8);Canvas.SetTop(shape,y);canvas.Children.Add(shape);}
     }
-    public static void Open(ContextMenu menu, FrameworkElement anchor, bool above=true)
+    public static void Open(ContextMenu menu, FrameworkElement anchor, bool above=true,double gap=12)
     {
         menu.PlacementTarget=anchor;menu.Placement=PlacementMode.Custom;
+        // Limit height to the space before the anchor so Windows never has to slide a tall menu onto a bottom bar.
+        if(Window.GetWindow(anchor) is Window owner)
+        {
+            var position=anchor.TranslatePoint(new Point(),owner);
+            double available=above?position.Y:owner.ActualHeight-position.Y-anchor.ActualHeight;
+            menu.MaxHeight=Math.Clamp(available-gap-6,56,440);
+        }
         menu.CustomPopupPlacementCallback=(popup,target,offset)=>{
             double x=(target.Width-popup.Width)/2+offset.X;
-            var top=new CustomPopupPlacement(new Point(x,-popup.Height-3+offset.Y),PopupPrimaryAxis.Horizontal);
-            var bottom=new CustomPopupPlacement(new Point(x,target.Height+3+offset.Y),PopupPrimaryAxis.Horizontal);
+            var top=new CustomPopupPlacement(new Point(x,-popup.Height-gap+offset.Y),PopupPrimaryAxis.Horizontal);
+            var bottom=new CustomPopupPlacement(new Point(x,target.Height+gap+offset.Y),PopupPrimaryAxis.Horizontal);
             return above?new[]{top,bottom}:new[]{bottom,top};
         };
         menu.ApplyTemplate();
