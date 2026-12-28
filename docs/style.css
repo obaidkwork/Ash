@@ -207,3 +207,9 @@ body{background:#202020}
 .footer{padding:20px 0 25px}
 @media(max-width:960px){.hero{padding-top:111px}.section{padding:36px 0}.feature-large{min-height:286px}.appearance-card{gap:18px}.bar-art.real-feature,.bento-art.real-feature{height:158px}}
 @media(max-width:650px){.nav-wrap{padding:10px 0}.nav.shell{height:49px;padding-inline:13px 8px}.hero{padding-top:84px}.hero h1{font-size:clamp(38px,9vw,53px)}.hero-copy>p{font-size:14px}.hero-stage.actual-product{margin-top:23px}.screen-frame{border-radius:10px}.section{padding:37px 0}.section h2{font-size:32px}.feature-large{min-height:265px}.feature{min-height:170px}.feature-large{min-height:265px}.bar-art.real-feature,.bento-art.real-feature{height:153px}.appearance-card{display:flex;gap:14px}.appearance-controls{padding:15px}.control-row{padding:11px 0}.download-card{gap:16px}.download-copy h2{font-size:32px}.download-details{padding-left:0;padding-top:15px}.download-section{padding-bottom:30px}#demo{aspect-ratio:1.42}}
+
+/* Keep the interactive appearance preview's layout responsive even when
+   the sidebar width is overridden for this smaller presentation. */
+#demo[data-sidebar="false"] .demo-sidebar{width:0;flex-basis:0;min-width:0;padding-inline:0;margin:0;opacity:0;visibility:hidden}
+#demo[data-sidebar="false"] .demo-main{gap:0}
+.bento-art.real-feature img{object-position:left bottom}
