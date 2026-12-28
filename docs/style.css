@@ -213,3 +213,18 @@ body{background:#202020}
 #demo[data-sidebar="false"] .demo-sidebar{width:0;flex-basis:0;min-width:0;padding-inline:0;margin:0;opacity:0;visibility:hidden}
 #demo[data-sidebar="false"] .demo-main{gap:0}
 .bento-art.real-feature img{object-position:left bottom}
+
+/* Website-only wallpaper treatment: the source Windows screenshots remain
+   unchanged; the browser frame, title bar, sidebar and controls are real
+   screenshot layers. Only the wallpaper showing through is substituted. */
+.mountain-product{position:relative;isolation:isolate}
+.mountain-product .product-wallpaper{position:absolute;inset:2.85% .25% .45% 10.43%;border-radius:5px;background:url("assets/twilight-mountains.webp") center center/cover no-repeat}
+.mountain-product .product-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mountain-product .product-greeting{clip-path:inset(44% 38% 41% 48%);mix-blend-mode:screen;filter:contrast(2.4)}
+.mountain-product .product-dock{clip-path:inset(89.3% 36.85% 4.4% 47.05% round 1% )}
+.mountain-product .product-toolbar{clip-path:inset(94.8% 30.0% 1.3% 40.4% round 1% )}
+.bar-art.real-feature,.bento-art.real-feature{background:url("assets/twilight-mountains.webp") center 70%/cover no-repeat}
+.bar-art.real-feature>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.bar-art.real-feature>.feature-dock{clip-path:inset(50.8% 26.4% 22.9% 26.65% round 1.5%)}
+.bar-art.real-feature>.feature-nav{clip-path:inset(76.2% 6.8% 7.3% 7.1% round 2%)}
+.bento-art.real-feature img{object-fit:fill;clip-path:inset(0 66.6% 0 0)}
