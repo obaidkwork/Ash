@@ -1,6 +1,5 @@
 'use strict';
 const demo = document.querySelector('#demo');
-const preview = document.querySelector('#appearance-demo');
 const material = document.querySelector('#material-preview');
 const sidebar = document.querySelector('#toggle-sidebar');
 sidebar?.addEventListener('click', () => {
@@ -12,7 +11,6 @@ document.querySelectorAll('[data-theme-choice]').forEach(button => {
   button.addEventListener('click', () => {
     const theme = button.dataset.themeChoice;
     demo.dataset.theme = theme;
-    if (preview) preview.dataset.theme = theme;
     material.dataset.light = String(theme === 'light');
     document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
   });
@@ -22,7 +20,6 @@ glass?.addEventListener('click', () => {
   const on = glass.getAttribute('aria-checked') !== 'true';
   glass.setAttribute('aria-checked', String(on));
   demo.dataset.glass = material.dataset.glass = String(on);
-  if (preview) preview.dataset.glass = String(on);
 });
 document.querySelectorAll('[data-tint]').forEach(button => {
   button.addEventListener('click', () => {

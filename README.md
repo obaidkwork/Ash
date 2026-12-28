@@ -6,13 +6,29 @@ Ash is a Windows browser concept brought to life as a native C# / WPF app with t
 
 [Visit the Ash website](https://obaidkwork.github.io/Ash/) · [Download the Windows preview](https://github.com/obaidkwork/Ash/releases)
 
-## Design
+## Ash in action
 
-![Approved focus-mode concept](design/V9-01-Focus.png)
+Actual Windows screenshots supplied by Obaid K. (December 29, 2026). The browser window has been cropped from the desktop for clarity; its interface has not been recreated.
 
-![Approved sidebar concept](design/V9-02-Sidebar.png)
+### Focus mode and custom wallpaper
 
-These are approved design concepts, not screenshots of a tested Windows build.
+![Ash focus mode, custom sunset wallpaper and floating navigation](docs/assets/screenshots/ash-focus.webp)
+
+### Sidebar and Spaces
+
+![Ash with the sidebar open and custom wallpaper](docs/assets/screenshots/ash-sidebar.webp)
+
+### Matte Dark and Light
+
+![Ash matte Dark with the sidebar open](docs/assets/screenshots/ash-dark.webp)
+
+![Ash Light theme browsing YouTube](docs/assets/screenshots/ash-light.webp)
+
+### Glass
+
+![Ash Dark with glass navigation over a webpage](docs/assets/screenshots/ash-glass.webp)
+
+The original approved concept images are retained in [design/](design/).
 
 ## Try the Windows preview
 
