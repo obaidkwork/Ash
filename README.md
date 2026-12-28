@@ -1,2 +1,69 @@
-# Ash
-Ash — a minimal, focus-first Windows browser powered by Chromium WebView2.
+<p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
+
+# Ash — developer preview 0.1.0
+
+Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
+
+## Design
+
+![Approved focus-mode concept](design/V9-01-Focus.png)
+
+![Approved sidebar concept](design/V9-02-Sidebar.png)
+
+These are approved design concepts, not screenshots of a tested Windows build.
+
+## Try the Windows preview
+
+1. Build the app using the instructions below, or extract a supplied **Ash-0.1.0-Windows-x64-Preview.zip** into a normal folder. Keep the files together.
+2. Open **Ash.exe** on a Windows 11 x64 PC. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) needs to be installed (normally present on Windows 11).
+3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
+4. Create tabs/workspaces with the sidebar, right-click a tab for grouping, and use the `+` in the new-tab shortcut dock to create a shortcut or shortcut folder.
+
+This is an unsigned development preview, not a signed production installer or default-browser registration. Do not use it for sensitive browsing yet. If Windows reports a security warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI and real webpage behavior still require Windows testing. **The executable was successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## Implemented in the first phase
+
+- Native 36px title strip with Pure icon, muted open-tab count, page title and window controls.
+- Floating 706×42px bottom navigation bar, centered in the available webpage area, with URL entry/search, navigation controls, bookmark, download control and menu.
+- 244px collapsible sidebar which resizes the webpage area and shifts the floating toolbar. Tab groups, group collapse, per-tab close, and workspace creation/switching.
+- New-tab page only: centered logo and copy, wide matte shortcut dock tucked behind the address bar, editable shortcut collection and shortcut folders.
+- Local session restore: URLs, active workspace/tab, groups, sidebar state, shortcuts and bookmarks. Browser cookies and web data use the WebView2 profile. Workspaces organize tabs and **are not isolated browser profiles**.
+- Built-in WebView2 download UI; no custom download manager yet.
+- HTTP/HTTPS navigation only; web messages/host objects disabled, custom external scheme launches and privileged site permission requests denied. WebView2's normal certificate validation remains in force.
+
+The app uses standard Chromium WebView2 and does not implement a new rendering engine. The extensions control explicitly identifies that extension management is not available yet. Camera/microphone/location and other privileged site permissions are disabled in the preview. Some popup-based sign-ins, media/DRM, and extensions may not work; WebView2 composition has known protected-media limitations. The current implementation does not provide Sync, browser profiles, history search, password-manager UI, private browsing, updater, installer or Chrome Web Store installation. Search queries entered in the address bar go to Google; direct URLs go to the requested website. No telemetry or cloud sync is added by Ash itself.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+L | Address field |
+| Ctrl+T | New tab |
+| Ctrl+W | Close active tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+B | Sidebar |
+| Ctrl+R / F5 | Reload |
+| Alt+Left / Alt+Right | Back / forward |
+
+Native shortcuts are implemented at the WPF window level; keyboard delivery from inside the composed WebView is part of Windows smoke testing.
+
+## Build from source
+
+Install the .NET 10 SDK. From the source root, on Windows:
+
+```powershell
+dotnet run --project tests/Ash.Core.Tests
+dotnet publish src/Ash/Ash.csproj -c Release -r win-x64 --self-contained true -o out/portable
+```
+
+Run `out/portable/Ash.exe`. For distribution, include the license and notice files in `third-party/` alongside the published folder. The WebView2 SDK is pinned to 1.0.4443.33. The .NET runtime in the supplied binary is 10.0.16. The built executable uses the approved flame icon; `design/` contains the V9 design reference images, not real application screenshots. `src/Ash/assets/` contains the selected SVG, PNG and ICO.
+
+Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes use an atomic replacement; unreadable sessions are preserved separately. Do not publish the session/profile directory or browser cookies.
+
+## Verification and remaining work
+
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 18 passed, covering URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session recovery and preservation. See `tests/Ash.Core.Tests`.
+
+Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. No public binary release is available yet; native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
+
+Microsoft references: [WPF WebView2 composition](https://learn.microsoft.com/en-us/microsoft-edge/webview2/platforms/wpf), [WebView2 composition control](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.wpf.webview2compositioncontrol), [WebView2 SDK package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33).
