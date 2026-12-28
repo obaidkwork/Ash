@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.3
+# Ash — developer preview 0.1.4
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -14,12 +14,20 @@ These are approved design concepts, not screenshots of a tested Windows build.
 
 ## Try the Windows preview
 
-1. Download the Windows x64 preview ZIP from [GitHub Releases](https://github.com/obaidkwork/Ash/releases), or build the app using the instructions below. Extract the ZIP into a normal folder and keep the files together.
-2. Open **Ash.exe** on a Windows 11 x64 PC. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) needs to be installed (normally present on Windows 11).
+1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt. The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut.
+2. Open Ash from Start. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
 3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
-4. Create tabs/workspaces with the sidebar, right-click a tab for grouping, and use the `+` in the new-tab shortcut dock to create a shortcut or shortcut folder.
+4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts.
+5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
-This is an unsigned development preview, not a signed production installer or default-browser registration. Do not use it for sensitive browsing yet. If Windows reports a security warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI and real webpage behavior still require Windows testing. **The executable was successfully cross-compiled for Windows x64, not launched in Windows.**
+This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.4
+
+- Custom Ash setup and matching uninstaller: matte background, centered approved Pure mark and name, full-width 3px progress strip, Inter typography.
+- Administrator permission, fixed Program Files installation, Start menu shortcut, Windows Installed apps entry. Upgrades stage a verified embedded payload, retain recognized prior installation until the replacement is in place, and keep browsing data outside the application folder. The uninstaller removes only a recognized Ash installation.
+- Check for updates in the floating toolbar's three-dot menu. Reads only the official public Ash release catalog on GitHub, selects a newer compatible x64 installer with a published SHA-256 digest, verifies size and digest before installation, and requires the user's explicit Install update click and Windows elevation.
+- 69 cross-platform checks; native setup, uninstall, upgrade and visual validation pending.
 
 ## What’s new in 0.1.3
 
@@ -52,7 +60,7 @@ This is an unsigned development preview, not a signed production installer or de
 - Session-local downloads menu with status and cancellation, backed by WebView2 operations; no persistent download-history manager yet.
 - HTTP/HTTPS navigation only; web messages/host objects disabled, custom external scheme launches and privileged site permission requests denied. WebView2's normal certificate validation remains in force.
 
-The app uses standard Chromium WebView2 and does not implement a new rendering engine. The extensions control explicitly identifies that extension management is not available yet. Camera/microphone/location and other privileged site permissions are disabled in the preview. Some popup-based sign-ins, media/DRM, and extensions may not work; WebView2 composition has known protected-media limitations. The current implementation does not provide Sync, browser profiles, history search, password-manager UI, private browsing, updater, installer or Chrome Web Store installation. Search queries entered in the address bar go to Google; direct URLs go to the requested website. No telemetry or cloud sync is added by Ash itself.
+The app uses standard Chromium WebView2 and does not implement a new rendering engine. The extensions control explicitly identifies that extension management is not available yet. Camera/microphone/location and other privileged site permissions are disabled in the preview. Some popup-based sign-ins, media/DRM, and extensions may not work; WebView2 composition has known protected-media limitations. The current implementation does not provide Sync, browser profiles, history search, password-manager UI, private browsing or Chrome Web Store installation. Search queries entered in the address bar go to Google; direct URLs go to the requested website. No telemetry or cloud sync is added by Ash itself.
 
 ## Keyboard shortcuts
 
@@ -74,16 +82,16 @@ Install the .NET 10 SDK. From the source root, on Windows:
 
 ```powershell
 dotnet run --project tests/Ash.Core.Tests
-dotnet publish src/Ash/Ash.csproj -c Release -r win-x64 --self-contained true -o out/portable
+python scripts/build_setup.py
 ```
 
-Run `out/portable/Ash.exe`. For distribution, include the license and notice files in `third-party/` alongside the published folder. The WebView2 SDK is pinned to 1.0.4443.33. Inter 4.1 is bundled under the SIL Open Font License; see `third-party/Inter-OFL.txt` and [the Inter project](https://github.com/rsms/inter). The .NET runtime in the supplied binary is 10.0.16. The built executable uses the approved flame icon; `design/` contains the V9 design reference images, not real application screenshots. `src/Ash/assets/` contains the selected SVG, PNG and ICO.
+The build creates the standalone elevated installer and SHA-256 file under `out/release/`. Run the installer on a test Windows machine. The unpackaged browser is also in `out/portable/`. For distribution, include the license and notice files in `third-party/` alongside the published folder. The WebView2 SDK is pinned to 1.0.4443.33. Inter 4.1 is bundled under the SIL Open Font License; see `third-party/Inter-OFL.txt` and [the Inter project](https://github.com/rsms/inter). The .NET runtime in the supplied binary is 10.0.16. The built executable uses the approved flame icon; `design/` contains the V9 design reference images, not real application screenshots. `src/Ash/assets/` contains the selected SVG, PNG and ICO.
 
 Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes flush a complete snapshot before atomic replacement. The previous successful session is kept as `session.json.bak`; if the current session is missing or corrupt, Ash attempts recovery from that backup and preserves the unreadable primary separately. Both files may contain browsing URLs, so keep them private. Do not publish the session/profile directory or browser cookies.
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 51 passed, covering responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 69 passed, covering setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

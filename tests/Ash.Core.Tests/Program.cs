@@ -1,3 +1,7 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Ash.Setup;
 using Ash;
 int count=0;
 void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);Console.WriteLine("PASS "+test);count++;}
@@ -30,6 +34,40 @@ for(int width=180;width<=780;width++)for(int n=0;n<=30;n++){
  if(layout.Width>width||layout.VisibleCount>n||layout.Overflow!=(layout.VisibleCount<n))throw new Exception("Dock layout invariant failed");
 }
 Check(true,"18,631 dock size/count combinations preserve width and overflow access");
+var v=new Version(0,1,4);
+string Hash=new string('a',64);
+object Asset(Version ver,string? url=null,string? hash=null,string? name=null,long size=123)=>new {name=name??UpdateCatalog.AssetName(ver),state="uploaded",browser_download_url=url??UpdateCatalog.DownloadUrl(ver),size,digest=hash??"sha256:"+Hash};
+object Release(Version ver,bool draft=false,object? asset=null)=>new {tag_name="v"+ver.ToString(3),draft,prerelease=true,body="Release notes",assets=new[]{asset??Asset(ver)}};
+string Releases(params object[] releases)=>JsonSerializer.Serialize(releases);
+var newest=new Version(0,1,6);
+Check(UpdateCatalog.Select(Releases(Release(v),Release(newest),Release(new Version(0,1,5))),v)?.Version==newest,"choose newest compatible release");
+Check(UpdateCatalog.Select(Releases(Release(v),Release(new Version(0,1,3))),v)==null,"no reinstall or downgrade");
+Check(UpdateCatalog.Select(Releases(Release(newest,true)),v)==null,"reject drafts");
+Check(UpdateCatalog.Select(Releases(Release(newest,asset:Asset(newest,url:"https://evil.example/setup.exe"))),v)==null,"reject foreign asset URL");
+Check(UpdateCatalog.Select(Releases(Release(newest,asset:Asset(newest,hash:"sha256:bad"))),v)==null,"reject missing or invalid digest");
+Check(UpdateCatalog.Select(Releases(Release(newest,asset:Asset(newest,name:"Ash.zip"))),v)==null,"reject portable archive as updater");
+Check(UpdateCatalog.Select(Releases(Release(newest,asset:Asset(newest,size:600L*1024*1024))),v)==null,"reject oversized asset");
+Check(UpdateCatalog.IsAssetRedirect(new Uri("https://release-assets.githubusercontent.com/a"))&&!UpdateCatalog.IsAssetRedirect(new Uri("https://github.com.evil.example/a"))&&!UpdateCatalog.IsAssetRedirect(new Uri("http://release-assets.githubusercontent.com/a")),"allow only HTTPS GitHub asset redirect");
+var sandbox=Path.Combine(Path.GetTempPath(),"ash-setup-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(sandbox);
+try {
+  var body=System.Text.Encoding.UTF8.GetBytes("test installer contents");
+  var file=Path.Combine(sandbox,"test.exe");File.WriteAllBytes(file,body);
+  var candidate=new UpdateRelease(newest,UpdateCatalog.AssetName(newest),new Uri(UpdateCatalog.DownloadUrl(newest)),body.Length,Convert.ToHexString(SHA256.HashData(body)),"");
+  Check(await UpdateCatalog.VerifyFile(file,candidate),"verify exact digest and length");
+  body[0]^=1;File.WriteAllBytes(file,body);Check(!await UpdateCatalog.VerifyFile(file,candidate),"reject same-size tampered update");
+  MemoryStream Zip(params string[] names){var ms=new MemoryStream();using(var z=new ZipArchive(ms,ZipArchiveMode.Create,true)){foreach(var name in names){using var stream=z.CreateEntry(name).Open();stream.WriteByte(1);}}ms.Position=0;return ms;}
+  var stage=Path.Combine(sandbox,"stage");Directory.CreateDirectory(stage);
+  using(var z=Zip("Ash.exe","Ash.dll","Ash-Uninstall.exe","WebView2Loader.dll","runtime/data.txt"))InstallerFiles.Extract(z,stage);
+  Check(InstallerFiles.OwnsDirectory(stage)&&File.Exists(Path.Combine(stage,"runtime","data.txt")),"extract full package and create install ownership marker");
+  Check(!InstallerFiles.OwnsDirectory(sandbox),"unrecognized folder never owned");
+  bool Reject(string label,params string[] entries){var sub=Path.Combine(sandbox,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(sub);try{using var z=Zip(entries);InstallerFiles.Extract(z,sub);return false;}catch(IOException){return !InstallerFiles.OwnsDirectory(sub);}}
+  Check(Reject("traversal","../escaped.txt")&&!File.Exists(Path.Combine(sandbox,"escaped.txt")),"reject path traversal");
+  Check(Reject("absolute","/absolute.txt"),"reject absolute archive path");
+  Check(Reject("alternate stream","Ash.exe:other"),"reject alternate data stream");
+  Check(Reject("duplicate","Ash.exe","ash.exe"),"reject case-colliding filename");
+  Check(Reject("missing","Ash.exe"),"reject incomplete package");
+  Check(Reject("marker",InstallerFiles.Marker),"reject embedded ownership marker");
+}finally{Directory.Delete(sandbox,true);}
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
@@ -82,3 +120,18 @@ try{
  Check(ids.SequenceEqual(malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id)),"normalization idempotent");
  }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
 Console.WriteLine($"{count} tests passed.");
+
+
+if(args.Contains("--live-update-test"))
+{
+    using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+    var release=await updater.Check(new Version(0,1,3),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
+    var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
+    try
+    {
+        var path=await updater.Download(release,tmp,new Progress<double>(_=>{}),deadline.Token);
+        Check(await UpdateCatalog.VerifyFile(path,release,deadline.Token),"live GitHub release download verified; no executable launched");
+    }
+    finally{if(Directory.Exists(tmp))Directory.Delete(tmp,true);}
+}

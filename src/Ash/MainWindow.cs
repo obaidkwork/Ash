@@ -320,9 +320,15 @@ public sealed class MainWindow : Window
         var m=Menu(new("New tab     Ctrl+T",()=>_ = AddTab()),new("Toggle sidebar     Ctrl+B",()=>SetSidebar(!state.SidebarOpen)),new("Create workspace",CreateWorkspace));
         if(Address.IsWeb(Active.Url))m.Items.Add(Item("Add current page to shortcuts",()=>{state.Shortcuts.Add(new(){Title=Active.Title,Url=Active.Url});RenderShortcuts();QueueSave();}));
         m.Items.Add(Item("Bookmarks",()=>NextMenu(()=>{var book=Menu();MenuHeading(book,"Bookmarks");foreach(var s in state.Bookmarks)book.Items.Add(Item(s.Title,()=>_ = AddTab(s.Url)));if(state.Bookmarks.Count==0)book.Items.Add(new MenuItem{Header="No bookmarks yet",IsEnabled=false});OpenMenu(book,anchor);})));
-        m.Items.Add(new Separator());m.Items.Add(Item("About Ash",()=>ShowAbout(anchor)));OpenMenu(m,anchor);
+        m.Items.Add(new Separator());m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates)));m.Items.Add(Item("About Ash",()=>ShowAbout(anchor)));OpenMenu(m,anchor);
     }
-    void ShowAbout(Button anchor)=>NextMenu(()=>{var m=Menu();MenuHeading(m,"Ash 0.1.3","Developer preview • Chromium-based Microsoft Edge WebView2");m.Items.Add(new MenuItem{Header=new TextBlock{Text="Workspaces organize tabs and share browsing data. Site permissions and extension installation are disabled in this preview.",TextWrapping=TextWrapping.Wrap,MaxWidth=274,Foreground=Muted},IsEnabled=false});OpenMenu(m,anchor);});
+    void ShowUpdates()
+    {
+        var current=typeof(MainWindow).Assembly.GetName().Version!;
+        var dialog=new UpdateWindow(this,directory,new Version(current.Major,current.Minor,current.Build));
+        if(dialog.ShowDialog()==true)Close();
+    }
+    void ShowAbout(Button anchor)=>NextMenu(()=>{var m=Menu();MenuHeading(m,"Ash "+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"Developer preview • Chromium-based Microsoft Edge WebView2");m.Items.Add(new MenuItem{Header=new TextBlock{Text="Workspaces organize tabs and share browsing data. Site permissions and extension installation are disabled in this preview.",TextWrapping=TextWrapping.Wrap,MaxWidth=274,Foreground=Muted},IsEnabled=false});OpenMenu(m,anchor);});
     void ShowExtensions(Button anchor)
     {
         var m=Menu();MenuHeading(m,"Extensions","Your browser extensions will appear here.");

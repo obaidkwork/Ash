@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shell;
+using Microsoft.Win32;
+
+namespace Ash.Setup;
+
+public static class SetupApp
+{
+#if ASH_UNINSTALL
+    static readonly bool Removing=true;
+#else
+    static readonly bool Removing=false;
+#endif
+    const string RegistryPath=@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AshBrowser";
+    static string ProgramFiles => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+    static string InstallDir => Path.Combine(ProgramFiles,"Ash");
+    static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),"Ash Browser.lnk");
+    static string Version => typeof(SetupApp).Assembly.GetName().Version!.ToString(3);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern bool MoveFileEx(string existing,string? destination,int flags);
+    [STAThread] public static void Main(string[] args)
+    {
+        var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
+        try
+        {
+            using var mutex=new System.Threading.Mutex(false,@"Global\Ash.Browser.Setup");
+            bool locked=false;
+            try{locked=mutex.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
+            if(!locked){MessageBox.Show("Another Ash setup is already running.","Ash");return;}
+            // A running executable cannot delete itself on Windows. First uninstall launch copies
+            // the signed-in user's chosen uninstaller into an administrator-owned sibling folder.
+            if(Removing&&string.Equals(Path.GetDirectoryName(Environment.ProcessPath),InstallDir,StringComparison.OrdinalIgnoreCase))
+            {
+                if(!InstallerFiles.OwnsDirectory(InstallDir))throw new IOException("This is not a recognized Ash installation.");
+                var temp=Path.Combine(ProgramFiles,"Ash.Uninstall-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(temp);
+                var copy=Path.Combine(temp,"Ash-Uninstall.exe");
+                File.Copy(Environment.ProcessPath!,copy);
+                var psi=new ProcessStartInfo(copy){UseShellExecute=true};psi.ArgumentList.Add("--worker");psi.ArgumentList.Add(Environment.ProcessId.ToString());
+                mutex.ReleaseMutex(); locked=false;
+                Process.Start(psi); return;
+            }
+            if(Removing)
+            {
+                var dir=Path.GetDirectoryName(Environment.ProcessPath)!;
+                if(args.Length!=2||args[0]!="--worker"||!int.TryParse(args[1],out int parent)||!string.Equals(Path.GetDirectoryName(dir),ProgramFiles,StringComparison.OrdinalIgnoreCase)||!Path.GetFileName(dir).StartsWith("Ash.Uninstall-",StringComparison.Ordinal))
+                    throw new IOException("Run the uninstaller from Windows Installed apps or the Ash installation folder.");
+                // Wait briefly for the installed executable to exit before removing it.
+                try{using var p=Process.GetProcessById(parent);p.WaitForExit(10000);}catch(ArgumentException){}
+                app.Exit+=(_,_)=>{MoveFileEx(Environment.ProcessPath!,null,4);MoveFileEx(dir,null,4);};
+            }
+            var win=new SetupWindow(Removing,Run);app.Run(win);
+            if(locked)mutex.ReleaseMutex();
+        }
+        catch(Exception ex){MessageBox.Show(ex.Message,"Ash setup",MessageBoxButton.OK,MessageBoxImage.Error);}
+    }
+    static void WaitForBrowser()
+    {
+        var until=DateTime.UtcNow.AddSeconds(20);
+        while(true)
+        {
+            var running=false;
+            foreach(var p in Process.GetProcessesByName("Ash"))
+            {
+                using(p) { try { if(string.Equals(p.MainModule?.FileName,Path.Combine(InstallDir,"Ash.exe"),StringComparison.OrdinalIgnoreCase)) running=true; } catch(System.ComponentModel.Win32Exception){running=true;} catch(InvalidOperationException){} }
+            }
+            if(!running)return;
+            if(DateTime.UtcNow>until)throw new IOException("Close Ash in all Windows sessions, then run setup again.");
+            Thread.Sleep(350);
+        }
+    }
+    static void Run(IProgress<(double Value,string Text)> progress)
+    {
+        if(string.IsNullOrWhiteSpace(ProgramFiles))throw new IOException("Could not locate the Windows Program Files folder.");
+        if((File.GetAttributes(ProgramFiles)&FileAttributes.ReparsePoint)!=0)throw new IOException("Program Files is not a normal directory.");
+        progress.Report((3,"Checking installation…"));WaitForBrowser();
+        if(Removing){Uninstall(progress);return;}
+        Install(progress);
+    }
+    static void Install(IProgress<(double Value,string Text)> progress)
+    {
+        if(Directory.Exists(InstallDir))
+        {
+            if(!InstallerFiles.OwnsDirectory(InstallDir))throw new IOException("Program Files\\Ash already exists but is not owned by Ash setup. Nothing was changed.");
+            InstallerFiles.RejectReparseTree(InstallDir);
+        }
+        if(!Directory.Exists(InstallDir)&&File.Exists(Shortcut))throw new IOException("An Ash Browser Start menu shortcut already exists. Setup will not overwrite an unrecognized shortcut.");
+        var stage=Path.Combine(ProgramFiles,"Ash.Stage-"+Guid.NewGuid().ToString("N"));
+        var backup=Path.Combine(ProgramFiles,"Ash.Backup-"+Guid.NewGuid().ToString("N"));
+        bool oldMoved=false,newMoved=false,committed=false;
+        try
+        {
+            Directory.CreateDirectory(stage);
+            using var payload=typeof(SetupApp).Assembly.GetManifestResourceStream("Ash.InstallPayload.zip")??throw new IOException("The install package is missing.");
+            InstallerFiles.Extract(payload,stage,p=>progress.Report((5+p*76,"Installing Ash…")));
+            progress.Report((83,"Finalizing installation…"));
+            if(Directory.Exists(InstallDir)){Directory.Move(InstallDir,backup);oldMoved=true;}
+            Directory.Move(stage,InstallDir);newMoved=true;
+            Register();
+            committed=true;
+            if(oldMoved)try{Directory.Delete(backup,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            progress.Report((100,"Ash is installed."));
+        }
+        catch
+        {
+            if(!committed)
+            {
+                if(newMoved&&InstallerFiles.OwnsDirectory(InstallDir))Directory.Delete(InstallDir,true);
+                if(oldMoved&&Directory.Exists(backup)&&!Directory.Exists(InstallDir))Directory.Move(backup,InstallDir);
+                if(!oldMoved){try{Registry.LocalMachine.DeleteSubKeyTree(RegistryPath,false);}catch{}try{if(File.Exists(Shortcut))File.Delete(Shortcut);}catch{}}
+            }
+            throw;
+        }
+        finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
+    }
+    static void Register()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Shortcut)!);
+        var type=Type.GetTypeFromProgID("WScript.Shell")??throw new IOException("Windows shortcut service unavailable.");
+        dynamic shell=Activator.CreateInstance(type)!;dynamic link=shell.CreateShortcut(Shortcut);
+        link.TargetPath=Path.Combine(InstallDir,"Ash.exe");link.WorkingDirectory=InstallDir;link.IconLocation=Path.Combine(InstallDir,"Ash.exe")+",0";link.Description="Ash Browser";link.Save();
+        using var key=Registry.LocalMachine.CreateSubKey(RegistryPath,true);
+        key.SetValue("DisplayName","Ash Browser");key.SetValue("DisplayVersion",Version);key.SetValue("Publisher","Ash");key.SetValue("DisplayIcon",Path.Combine(InstallDir,"Ash.exe"));key.SetValue("InstallLocation",InstallDir);key.SetValue("UninstallString","\""+Path.Combine(InstallDir,"Ash-Uninstall.exe")+"\"");key.SetValue("NoModify",1,RegistryValueKind.DWord);key.SetValue("NoRepair",1,RegistryValueKind.DWord);
+    }
+    static void Uninstall(IProgress<(double Value,string Text)> progress)
+    {
+        if(!InstallerFiles.OwnsDirectory(InstallDir))throw new IOException("No recognized Ash installation was found. Nothing was removed.");
+        InstallerFiles.RejectReparseTree(InstallDir);
+        var removed=Path.Combine(ProgramFiles,"Ash.Remove-"+Guid.NewGuid().ToString("N"));
+        progress.Report((25,"Removing Ash…"));Directory.Move(InstallDir,removed);
+        try
+        {
+            progress.Report((65,"Removing Windows registration…"));
+            if(File.Exists(Shortcut))File.Delete(Shortcut);
+            Registry.LocalMachine.DeleteSubKeyTree(RegistryPath,false);
+        }
+        catch
+        {
+            if(!Directory.Exists(InstallDir))Directory.Move(removed,InstallDir);
+            throw;
+        }
+        Directory.Delete(removed,true);
+        progress.Report((100,"Ash has been uninstalled."));
+    }
+}
+
+internal sealed class SetupWindow:Window
+{
+    readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),cancel=new();bool busy;
+    readonly bool removing;readonly Action<IProgress<(double Value,string Text)>> operation;
+    static Brush B(string value)=>(Brush)new BrushConverter().ConvertFromString(value)!;
+    public SetupWindow(bool removing,Action<IProgress<(double Value,string Text)>> operation)
+    {
+        this.removing=removing;this.operation=operation;
+        Title=removing?"Uninstall Ash":"Ash Setup";Width=500;Height=310;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;WindowStyle=WindowStyle.None;
+        Background=B("#212328");Foreground=B("#efeff5");FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
+        Icon=new BitmapImage(new Uri("pack://application:,,,/assets/Ash.png"));WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
+        var root=new Grid{ClipToBounds=true};root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3)});Content=root;
+        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,10);root.Children.Add(frame);
+        var central=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(22,0,22,22)};
+        central.Children.Add(new Image{Source=Icon,Width=66,Height=66,Margin=new Thickness(0,0,0,12)});
+        central.Children.Add(new TextBlock{Text="Ash",FontSize=28,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,Foreground=Foreground});
+        status.Text=removing?"Uninstall Ash?":"Installing Ash…";status.Foreground=B("#d5d6de");status.TextAlignment=TextAlignment.Center;status.FontSize=13;status.Margin=new Thickness(0,14,0,0);central.Children.Add(status);
+        detail.Text=removing?"Browsing data and preferences will be kept.":"C:\\Program Files\\Ash";detail.TextAlignment=TextAlignment.Center;detail.TextWrapping=TextWrapping.Wrap;detail.MaxWidth=430;detail.FontSize=11;detail.Foreground=B("#9396a5");detail.Margin=new Thickness(0,7,0,0);central.Children.Add(detail);root.Children.Add(central);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,18)};
+        StyleButton(primary);StyleButton(cancel);primary.Content=removing?"Uninstall":"Done";cancel.Content="Cancel";primary.Margin=new Thickness(0,0,8,0);buttons.Children.Add(primary);buttons.Children.Add(cancel);root.Children.Add(buttons);
+        primary.Click+=(_,_)=>{if(removing&&!busy&&primary.Content?.ToString()=="Uninstall")Begin();else Close();};cancel.Click+=(_,_)=>Close();
+        var close=new Button{Content="×",Width=30,Height=30,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,6,0)};StyleButton(close);close.Width=30;close.Height=30;close.Background=Brushes.Transparent;close.Click+=(_,_)=>{if(!busy)Close();};root.Children.Add(close);
+        root.MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is System.Windows.Controls.Primitives.ButtonBase)return;try{DragMove();}catch(InvalidOperationException){}};
+        track.Background=B("#393b43");fill.Background=B("#b0a0ff");fill.HorizontalAlignment=HorizontalAlignment.Left;fill.Width=0;track.Child=fill;Grid.SetRow(track,1);root.Children.Add(track);
+        Closing+=(_,e)=>{if(busy)e.Cancel=true;};
+        if(!removing){primary.Visibility=Visibility.Collapsed;cancel.Visibility=Visibility.Collapsed;Loaded+=(_,_)=>Begin();}
+    }
+    static void StyleButton(Button b)
+    {
+        b.Background=B("#30323a");b.Foreground=B("#efeff5");b.Width=104;b.Height=32;b.BorderThickness=new Thickness(0);b.FontSize=12;b.Cursor=System.Windows.Input.Cursors.Hand;
+        var t=new ControlTemplate(typeof(Button));var border=new FrameworkElementFactory(typeof(Border));border.Name="Surface";border.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));border.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});var cp=new FrameworkElementFactory(typeof(ContentPresenter));cp.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);cp.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(cp);t.VisualTree=border;var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,B("#424550"),"Surface"));t.Triggers.Add(hover);b.Template=t;
+    }
+    async void Begin()
+    {
+        if(busy)return;busy=true;primary.Visibility=Visibility.Collapsed;cancel.Visibility=Visibility.Collapsed;detail.Text=removing?"Keeping your browsing data.":"Installing to "+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Ash");
+        var progress=new Progress<(double Value,string Text)>(p=>{fill.Width=Math.Max(0,track.ActualWidth*p.Value/100);status.Text=p.Text;});
+        try{await Task.Run(()=>operation(progress));status.Text=removing?"Ash has been uninstalled.":"Ash is installed.";detail.Text=removing?"Your browsing data is unchanged.":"Open Ash from the Start menu.";fill.Width=track.ActualWidth;}
+        catch(Exception ex){status.Text=removing?"Uninstall could not finish.":"Setup could not finish.";detail.Text=ex.Message;fill.Background=B("#e58b8b");}
+        finally{busy=false;primary.Content="Done";primary.Visibility=Visibility.Visible;}
+    }
+}
