@@ -19,6 +19,17 @@ Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,0,1920,1040))==new
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,48,1920,1080))==new MaximizePlacement(0,48,1920,1032),"top taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(-2560,0,0,1440),new(-2512,0,0,1440))==new MaximizePlacement(48,0,2512,1440),"negative origin secondary monitor and left taskbar");
 Check(MaximizePlacement.FromWorkArea(new(1920,-200,4480,1240),new(1920,-200,4432,1240))==new MaximizePlacement(0,0,2512,1440),"right taskbar secondary monitor");
+Check(ShortcutDockLayout.Calculate(0,706)==new ShortcutDockLayout(0,false,112),"empty dock fits only add tile");
+Check(ShortcutDockLayout.Calculate(4,706)==new ShortcutDockLayout(4,false,384),"four shortcuts match responsive V9 tile spacing");
+Check(ShortcutDockLayout.Calculate(8,706)==new ShortcutDockLayout(8,false,656),"full V9 dock exactly 656 pixels");
+Check(ShortcutDockLayout.Calculate(9,706)==new ShortcutDockLayout(7,true,656),"overflow reserves add and final ellipsis");
+Check(ShortcutDockLayout.Calculate(100,440)==new ShortcutDockLayout(3,true,384),"narrow sidebar layout maintains all actions");
+Check(ShortcutDockLayout.Calculate(8,706).Width<=706,"dock never wider than toolbar");
+for(int width=180;width<=780;width++)for(int n=0;n<=30;n++){
+ var layout=ShortcutDockLayout.Calculate(n,width);
+ if(layout.Width>width||layout.VisibleCount>n||layout.Overflow!=(layout.VisibleCount<n))throw new Exception("Dock layout invariant failed");
+}
+Check(true,"18,631 dock size/count combinations preserve width and overflow access");
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
