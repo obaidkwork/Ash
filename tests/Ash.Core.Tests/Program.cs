@@ -68,15 +68,22 @@ try {
   Check(Reject("missing","Ash.exe"),"reject incomplete package");
   Check(Reject("marker",InstallerFiles.Marker),"reject embedded ownership marker");
 }finally{Directory.Delete(sandbox,true);}
+Check(AppearanceCatalog.GroupColor("",0)=="#b0a0ff"&&AppearanceCatalog.GroupColor("",1)=="#6ab8a3"&&AppearanceCatalog.GroupColor("",2)=="#a77942","legacy V9 group palette");
+Check(AppearanceCatalog.WorkspaceColor(null)=="#61538b"&&AppearanceCatalog.NormalizeIcon(null,true)=="briefcase","legacy workspace icon and color");
+Check(AppearanceCatalog.NormalizeColor("#D495A0",false)=="#d495a0"&&AppearanceCatalog.NormalizeIcon("palette",false)=="palette","custom palette and icon normalized");
+Check(AppearanceCatalog.NormalizeColor("bad",false)==""&&AppearanceCatalog.NormalizeIcon("bad",false)=="dot","invalid group appearance safely reset");
+Check(MenuPointerGeometry.TipX(110,224)==110&&MenuPointerGeometry.TipX(-10,224)==18&&MenuPointerGeometry.TipX(250,224)==206,"pointer tracks anchor and avoids rounded corners");
+Check(MenuPointerGeometry.IsAbove(160,100)&&!MenuPointerGeometry.IsAbove(-10,100),"pointer flips when popup moves around target");
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
  var work=state.Workspaces[0]; var tab=work.Tabs[0]; tab.Url="https://example.org/";tab.Title="Example";
- var group=new TabGroup{Name="Research",Collapsed=true};work.Groups.Add(group);tab.GroupId=group.Id;
- var second=new Workspace{Name="Work"};state.Workspaces.Add(second);state.Normalize();state.ActiveWorkspace=second.Id;state.SidebarOpen=true;
+ var group=new TabGroup{Name="Research",Collapsed=true,Color="#6ab8a3",Icon="search"};work.Groups.Add(group);tab.GroupId=group.Id;
+ var second=new Workspace{Name="Work",Color="#d495a0",Icon="palette"};state.Workspaces.Add(second);state.Normalize();state.ActiveWorkspace=second.Id;state.SidebarOpen=true;
  state.Shortcuts.Add(new(){Title="My folder",Children=[new(){Title="Example",Url="https://example.org/"}]});state.Bookmarks.Add(new(){Title="Example",Url="https://example.org/"});
  storage.Save(state);var loaded=storage.Load();Check(loaded.ActiveWorkspace==second.Id&&loaded.SidebarOpen,"workspace and sidebar restored");
  Check(loaded.Workspaces[0].Tabs[0].Url==tab.Url&&loaded.Workspaces[0].Tabs[0].GroupId==group.Id&&loaded.Workspaces[0].Groups[0].Collapsed,"tab, group and collapse restored");
+ Check(loaded.Workspaces[0].Groups[0].Color=="#6ab8a3"&&loaded.Workspaces[0].Groups[0].Icon=="search"&&loaded.Workspaces[1].Color=="#d495a0"&&loaded.Workspaces[1].Icon=="palette","group and workspace appearance persists");
  Check(loaded.Shortcuts.Last().Children!.Count==1&&loaded.Bookmarks.Count==1,"shortcuts, folders and bookmarks restored");
  loaded.Workspaces[0].Tabs[0].Url="javascript:alert(1)";loaded.Workspaces[0].Groups.Clear();loaded.Normalize();Check(loaded.Workspaces[0].Tabs[0].Url==""&&loaded.Workspaces[0].Tabs[0].GroupId==null,"invalid session values normalized");
  File.WriteAllText(storage.PathName,"broken JSON");var fallback=storage.Load();Check(storage.LoadFailed&&fallback.Workspaces.Count==1,"corrupt session handled");storage.Save(fallback);Check(Directory.GetFiles(dir,"session.json.corrupt-*").Length==1,"corrupt original preserved");
@@ -125,7 +132,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,3),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,4),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

@@ -43,6 +43,7 @@ public class BrowserState
         {
             w.Id = UniqueId(w.Id, workspaceIds);
             w.Name = ValidTitle(w.Name, "Workspace");
+            w.Color=AppearanceCatalog.NormalizeColor(w.Color,true); w.Icon=AppearanceCatalog.NormalizeIcon(w.Icon,true);
             w.Tabs ??= []; w.Groups ??= [];
             w.Tabs.RemoveAll(t => t is null);
             w.Groups.RemoveAll(g => g is null);
@@ -51,6 +52,7 @@ public class BrowserState
             {
                 g.Id = UniqueId(g.Id, groupIds);
                 g.Name = ValidTitle(g.Name, "Group");
+                g.Color=AppearanceCatalog.NormalizeColor(g.Color,false); g.Icon=AppearanceCatalog.NormalizeIcon(g.Icon,false);
             }
             foreach (var t in w.Tabs)
             {
@@ -95,13 +97,14 @@ public class BrowserState
 public class Workspace
 {
     public Guid Id { get; set; }=Guid.NewGuid(); public string Name { get; set; }="Personal";
+    public string Color {get;set;}="#61538b"; public string Icon {get;set;}="briefcase";
     public List<BrowserTab> Tabs {get;set;}=[new()]; public List<TabGroup> Groups {get;set;}=[]; public Guid ActiveTab {get;set;}
 }
 public class BrowserTab
 {
     public Guid Id {get;set;}=Guid.NewGuid(); public string Title {get;set;}="New tab"; public string Url {get;set;}=""; public Guid? GroupId {get;set;}
 }
-public class TabGroup { public Guid Id {get;set;}=Guid.NewGuid(); public string Name {get;set;}="Group"; public bool Collapsed {get;set;} }
+public class TabGroup { public Guid Id {get;set;}=Guid.NewGuid(); public string Name {get;set;}="Group"; public bool Collapsed {get;set;} public string Color {get;set;}=""; public string Icon {get;set;}="dot"; }
 public class Shortcut { public string Title {get;set;}="Site"; public string Url {get;set;}=""; public List<Shortcut>? Children {get;set;} }
 public class StateStore(string directory)
 {
