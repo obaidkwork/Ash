@@ -85,3 +85,9 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Load two controlled pages with a scroll position, typed dummy text, and an in-page counter. Lock and unlock the same Space twice; verify the same WebView sessions, URLs, form values, scroll, history and counter survive with no forced reload. Background pages may run while hidden; ensure actual page pixels, native chrome, keyboard accelerators and previews cannot be accessed before correct PIN. New popup, script dialog, external URI or download requests while locked must not interrupt the wall. Existing downloads may continue.
 - Lock while a page is still initializing or navigating, unlock, and verify no orphaned view, broken initialization or unnecessary reload. Switching to another Space and closing still dispose old views; a cold locked Space starts no pages before unlock.
 - Resize a pinned tile to 2×1 or 3×2. Confirm horizontal label/icon layout fits at 100/125/150% DPI and all six sizes pack without overlapping, with persistence after restart.
+
+
+## Floating toolbar navigation trace (0.1.13)
+
+- Open a controlled slow-loading HTTP/HTTPS page. The thin accent trace follows the entire rounded perimeter of the floating bar during main-frame loading, disappearing when loading completes or fails. It does not block pointer input or change toolbar padding. Test redirects, canceled overlapping loads, reload, back/forward and unsuccessful network loads. Switch to a blank/loaded tab during a slow page: indicator hides, then reappears when returning while that tab is still loading. Lock hides it; unlock restores it only when the selected tab is still loading. Switching Space or closing the loading tab clears its tracking.
+- Test narrow and maximized windows, sidebar animation, all DPI scales, light/dark and glass, alternate tint; with Windows animations disabled the trace should be a static full rim during loading.

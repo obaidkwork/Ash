@@ -296,13 +296,21 @@ var lockSpace=new Workspace();var liveTab=lockSpace.Tabs[0];lockSpace.ActiveTab=
 Check(SpaceLaunch.OwnsLiveView(lockSpace,liveTab,false)&&!SpaceLaunch.CanStartView(lockSpace,liveTab,false,true)&&!SpaceLaunch.IsViewVisible(lockSpace.ActiveTab,liveTab.Id,true),"lock retains ownership but blocks new view and hides page");
 Check(SpaceLaunch.CanStartView(lockSpace,liveTab,false,false)&&SpaceLaunch.IsViewVisible(lockSpace.ActiveTab,liveTab.Id,false),"unlock restores selected existing view visibility");
 Check(!SpaceLaunch.OwnsLiveView(new Workspace(),liveTab,false)&&!SpaceLaunch.OwnsLiveView(lockSpace,liveTab,true),"other Space or closed window does not own retained view");
+var navState=new NavigationActivity();var firstNav=Guid.NewGuid();var otherNav=Guid.NewGuid();
+Check(!navState.IsLoading(firstNav,false),"blank page has no navigation trace");
+navState.Start(firstNav,17);Check(navState.IsLoading(firstNav,false)&&!navState.IsLoading(firstNav,true)&&!navState.IsLoading(otherNav,false),"trace tracks selected unlocked tab only");
+navState.Start(firstNav,17);navState.Start(firstNav,18);Check(!navState.Complete(firstNav,17)&&navState.IsLoading(firstNav,false),"redirect or stale completion cannot clear newer navigation");
+navState.Start(otherNav,5);Check(navState.Complete(firstNav,18)&&!navState.IsLoading(firstNav,false)&&navState.IsLoading(otherNav,false),"matching completion and other tabs independent");
+navState.Forget(otherNav);Check(!navState.IsLoading(otherNav,false),"close or process failure clears trace");
+navState.Start(firstNav,20);navState.Clear();Check(!navState.IsLoading(firstNav,false),"Space change clears old load state");
+Check(Math.Abs(ToolbarTraceGeometry.Perimeter(700,40,10)-(2*(700+40-40)+20*Math.PI))<.001&&ToolbarTraceGeometry.Perimeter(0,42,12)==0,"rounded perimeter is responsive and safe");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,11),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,12),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try
