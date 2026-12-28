@@ -1,12 +1,11 @@
-# Ash 0.1.1 — cloud verification
+# Ash 0.1.2 — V9 interface and Windows window placement
 
-December 28, 2026. Built from the public source with .NET SDK 10.0.405 on Linux. WebView2 SDK 1.0.4443.33 and Windows x64 target are unchanged. Approved design and logo assets are unchanged.
+December 28, 2026. Windows testing of 0.1.1 revealed that the sidebar/chrome differed from V9 and the maximized window overlapped the taskbar. The updated implementation was compared against the reported screenshot and the approved V9 SVG measurements. The original V9 illustrations and Pure icon are unchanged.
 
-- `dotnet run --project tests/Ash.Core.Tests -c Release`: **40 tests passed**.
-- `dotnet publish src/Ash/Ash.csproj -c Release -r win-x64 --self-contained true -o out/portable --no-restore`: successful.
-- Session tests cover the previous good backup, missing/damaged primary, malformed entries, duplicate IDs, preserving damaged files, and normalization.
-- Browser-process retry and reload wiring compiled; native WPF/WebView2 behavior is not yet verified.
+- Sidebar: Open tabs header and overflow menu, groups with counts, ungrouped heading, full-width New tab row, workspace selector card and create-workspace card.
+- Toolbar: accurate matte dark address field, star inside field, small chevrons, dot menu, address origin/path presentation and true HTTPS navigation indicator (only after success). No fabricated site content or download badge.
+- Fonts and icons: embedded official Inter 4.1 static fonts with SIL OFL license; consistent 24-unit glyph coordinate space, thumbnail tiles and shortcut folders.
+- Window: native monitor work-area maximization hook and Windows 11 rounded-window preference; retain the actual WPF browser.
+- 44 cross-platform core tests passed, including four physical monitor work-area geometry cases. Windows x64 self-contained publish succeeded with .NET SDK 10.0.405 and WebView2 1.0.4443.33. The native WPF layout, actual maximize/restore behavior and WebView2 focus still need Windows verification.
 
-## Next verification
-
-Run `scripts/WINDOWS-SMOKE.md` on Windows 11 using an isolated test profile, including session recovery and repeated process retries. Live webpage rendering, overlay input, keyboard focus, download behavior and native permissions remain unverified. Do not use the unsigned test build for sensitive browsing or treat it as a production release.
+See `scripts/WINDOWS-SMOKE.md` for the specific visual and multi-monitor checks. This is an unsigned developer preview.

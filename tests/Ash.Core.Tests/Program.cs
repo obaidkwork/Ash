@@ -15,6 +15,10 @@ Check(Address.Interpret(" ")==null,"blank input");
 Check(Address.Interpret("https://example.org/\n")==null,"trailing control character blocked");
 Check(Address.Interpret("\texample.org")==null,"leading control character blocked");
 Check(!Address.IsWeb("https://example.org/\n"),"session URL rejects control character");
+Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,0,1920,1040))==new MaximizePlacement(0,0,1920,1040),"bottom taskbar excluded");
+Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,48,1920,1080))==new MaximizePlacement(0,48,1920,1032),"top taskbar excluded");
+Check(MaximizePlacement.FromWorkArea(new(-2560,0,0,1440),new(-2512,0,0,1440))==new MaximizePlacement(48,0,2512,1440),"negative origin secondary monitor and left taskbar");
+Check(MaximizePlacement.FromWorkArea(new(1920,-200,4480,1240),new(1920,-200,4432,1240))==new MaximizePlacement(0,0,2512,1440),"right taskbar secondary monitor");
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
