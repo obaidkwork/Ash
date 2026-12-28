@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.0
+# Ash — developer preview 0.1.1
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -14,12 +14,19 @@ These are approved design concepts, not screenshots of a tested Windows build.
 
 ## Try the Windows preview
 
-1. Build the app using the instructions below, or extract a supplied **Ash-0.1.0-Windows-x64-Preview.zip** into a normal folder. Keep the files together.
+1. Build the app using the instructions below, or extract a supplied **Ash-0.1.1-Windows-x64-Preview.zip** into a normal folder. Keep the files together.
 2. Open **Ash.exe** on a Windows 11 x64 PC. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) needs to be installed (normally present on Windows 11).
 3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
 4. Create tabs/workspaces with the sidebar, right-click a tab for grouping, and use the `+` in the new-tab shortcut dock to create a shortcut or shortcut folder.
 
 This is an unsigned development preview, not a signed production installer or default-browser registration. Do not use it for sensitive browsing yet. If Windows reports a security warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI and real webpage behavior still require Windows testing. **The executable was successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.1
+
+- Recover the prior good session if the primary file is missing or damaged.
+- Repair invalid workspace, tab, group and shortcut records without discarding valid entries.
+- Improve browser-process retry controls and reject control characters in URLs.
+- Preserve the approved V9 design. Native Windows verification is still pending.
 
 ## Implemented in the first phase
 
@@ -58,11 +65,11 @@ dotnet publish src/Ash/Ash.csproj -c Release -r win-x64 --self-contained true -o
 
 Run `out/portable/Ash.exe`. For distribution, include the license and notice files in `third-party/` alongside the published folder. The WebView2 SDK is pinned to 1.0.4443.33. The .NET runtime in the supplied binary is 10.0.16. The built executable uses the approved flame icon; `design/` contains the V9 design reference images, not real application screenshots. `src/Ash/assets/` contains the selected SVG, PNG and ICO.
 
-Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes use an atomic replacement; unreadable sessions are preserved separately. Do not publish the session/profile directory or browser cookies.
+Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes flush a complete snapshot before atomic replacement. The previous successful session is kept as `session.json.bak`; if the current session is missing or corrupt, Ash attempts recovery from that backup and preserves the unreadable primary separately. Both files may contain browsing URLs, so keep them private. Do not publish the session/profile directory or browser cookies.
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 18 passed, covering URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session recovery and preservation. See `tests/Ash.Core.Tests`.
+Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 40 passed, covering URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. No public binary release is available yet; native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

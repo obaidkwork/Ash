@@ -5,13 +5,13 @@ namespace Ash;
 
 public static class Address
 {
-    public static bool IsWeb(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var u) &&
+    public static bool IsWeb(string? value) => value is not null && !value.Any(char.IsControl) && Uri.TryCreate(value, UriKind.Absolute, out var u) &&
         (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp) && !string.IsNullOrWhiteSpace(u.Host) && string.IsNullOrEmpty(u.UserInfo);
     public static string? Interpret(string input)
     {
+        if (input.Any(char.IsControl)) return null;
         var s = input.Trim();
         if (s.Length == 0) return null;
-        if (s.Any(char.IsControl)) return null;
         if (IsWeb(s)) return new Uri(s).AbsoluteUri;
         // Refuse explicit non-web schemes, including file:, javascript:, data: and custom protocols.
         var colon = s.IndexOf(':');
@@ -35,19 +35,61 @@ public class BrowserState
     public void Normalize()
     {
         Workspaces ??= [];
+        Workspaces.RemoveAll(w => w is null);
         if (Workspaces.Count == 0) Workspaces.Add(new());
+        var workspaceIds = new HashSet<Guid>();
+        var tabIds = new HashSet<Guid>(); // Views are keyed globally, not per workspace.
         foreach (var w in Workspaces)
         {
+            w.Id = UniqueId(w.Id, workspaceIds);
+            w.Name = ValidTitle(w.Name, "Workspace");
             w.Tabs ??= []; w.Groups ??= [];
-            foreach(var t in w.Tabs) { if(!Address.IsWeb(t.Url)) { t.Url=""; t.Title="New tab"; } if(!w.Groups.Any(g=>g.Id==t.GroupId)) t.GroupId=null; }
-            if(w.Tabs.Count==0) w.Tabs.Add(new());
-            if(!w.Tabs.Any(t=>t.Id==w.ActiveTab)) w.ActiveTab=w.Tabs[0].Id;
+            w.Tabs.RemoveAll(t => t is null);
+            w.Groups.RemoveAll(g => g is null);
+            var groupIds = new HashSet<Guid>();
+            foreach (var g in w.Groups)
+            {
+                g.Id = UniqueId(g.Id, groupIds);
+                g.Name = ValidTitle(g.Name, "Group");
+            }
+            foreach (var t in w.Tabs)
+            {
+                t.Id = UniqueId(t.Id, tabIds);
+                if (!Address.IsWeb(t.Url)) { t.Url = ""; t.Title = "New tab"; }
+                else t.Title = ValidTitle(t.Title, t.Url);
+                if (!t.GroupId.HasValue || !groupIds.Contains(t.GroupId.Value)) t.GroupId = null;
+            }
+            if (w.Tabs.Count == 0)
+            {
+                var tab = new BrowserTab();
+                tab.Id = UniqueId(tab.Id, tabIds);
+                w.Tabs.Add(tab);
+            }
+            if (!w.Tabs.Any(t => t.Id == w.ActiveTab)) w.ActiveTab = w.Tabs[0].Id;
         }
-        if(!Workspaces.Any(w=>w.Id==ActiveWorkspace)) ActiveWorkspace=Workspaces[0].Id;
+        if (!Workspaces.Any(w => w.Id == ActiveWorkspace)) ActiveWorkspace = Workspaces[0].Id;
         Shortcuts ??= []; Bookmarks ??= [];
-        Shortcuts.RemoveAll(s=>s.Children==null && !Address.IsWeb(s.Url));
-        foreach(var s in Shortcuts.Where(s=>s.Children!=null)) s.Children!.RemoveAll(c=>!Address.IsWeb(c.Url));
-        Bookmarks.RemoveAll(s=>!Address.IsWeb(s.Url));
+        Shortcuts.RemoveAll(s => s is null || (s.Children == null && !Address.IsWeb(s.Url)));
+        foreach (var s in Shortcuts)
+        {
+            s.Title = ValidTitle(s.Title, s.Children == null ? s.Url : "Folder");
+            if (s.Children == null) continue;
+            s.Url = "";
+            s.Children.RemoveAll(c => c is null || c.Children != null || !Address.IsWeb(c.Url));
+            foreach (var c in s.Children) c.Title = ValidTitle(c.Title, c.Url);
+        }
+        Bookmarks.RemoveAll(s => s is null || s.Children != null || !Address.IsWeb(s.Url));
+        foreach (var s in Bookmarks) s.Title = ValidTitle(s.Title, s.Url);
+    }
+
+    static string ValidTitle(string? value, string fallback)
+        => string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    static Guid UniqueId(Guid id, HashSet<Guid> used)
+    {
+        if (id != Guid.Empty && used.Add(id)) return id;
+        do { id = Guid.NewGuid(); } while (!used.Add(id));
+        return id;
     }
 }
 public class Workspace
@@ -63,22 +105,74 @@ public class TabGroup { public Guid Id {get;set;}=Guid.NewGuid(); public string 
 public class Shortcut { public string Title {get;set;}="Site"; public string Url {get;set;}=""; public List<Shortcut>? Children {get;set;} }
 public class StateStore(string directory)
 {
-    public string PathName => Path.Combine(directory,"session.json");
-    public bool LoadFailed {get;private set;}
+    public string PathName => Path.Combine(directory, "session.json");
+    public string BackupPath => PathName + ".bak";
+    public bool LoadFailed { get; private set; }
+    public bool RecoveredFromBackup { get; private set; }
+
     public BrowserState Load()
     {
-        BrowserState state;
-        try { state=File.Exists(PathName)?JsonSerializer.Deserialize<BrowserState>(File.ReadAllText(PathName)) ?? new():new(); state.Normalize(); }
-        catch { LoadFailed=true; state=new(); state.Normalize(); }
+        LoadFailed = false;
+        RecoveredFromBackup = false;
+        if (File.Exists(PathName))
+        {
+            try { return Read(PathName); }
+            catch (JsonException) { LoadFailed = true; }
+        }
+        if (File.Exists(BackupPath))
+        {
+            try
+            {
+                var recovered = Read(BackupPath);
+                RecoveredFromBackup = true;
+                return recovered;
+            }
+            catch (JsonException) { /* Keep both unreadable inputs until a successful save. */ }
+        }
+        var fresh = new BrowserState();
+        fresh.Normalize();
+        return fresh;
+    }
+
+    static BrowserState Read(string path)
+    {
+        var state = JsonSerializer.Deserialize<BrowserState>(File.ReadAllText(path))
+            ?? throw new JsonException("Session root is null.");
+        state.Normalize();
         return state;
     }
+
     public void Save(BrowserState state)
     {
         Directory.CreateDirectory(directory);
-        // No partial session rewrite if the process dies during serialization.
-        if(LoadFailed && File.Exists(PathName)) { File.Copy(PathName, PathName+".corrupt-"+Guid.NewGuid().ToString("N")); LoadFailed=false; }
-        var temp=PathName+".tmp";
-        File.WriteAllText(temp,JsonSerializer.Serialize(state,new JsonSerializerOptions{WriteIndented=true}));
-        File.Move(temp,PathName,true);
+        var temp = PathName + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            // Write and flush a complete new snapshot before replacing anything.
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, state, new JsonSerializerOptions { WriteIndented = true });
+                stream.Flush(flushToDisk: true);
+            }
+            if (File.Exists(PathName))
+            {
+                if (LoadFailed)
+                {
+                    // Archive the damaged primary without overwriting the last good backup.
+                    File.Replace(temp, PathName, PathName + ".corrupt-" + Guid.NewGuid().ToString("N"));
+                }
+                else
+                {
+                    File.Replace(temp, PathName, BackupPath);
+                }
+            }
+            else File.Move(temp, PathName);
+            LoadFailed = false;
+            RecoveredFromBackup = false;
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 }

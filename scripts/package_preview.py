@@ -1,9 +1,11 @@
 from pathlib import Path
-import zipfile, hashlib, shutil
+import zipfile, hashlib, shutil, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]; dist=root/'out/dist'; portable=root/'out/portable';dist.mkdir(parents=True,exist_ok=True)
 assert (portable/'Ash.exe').exists(), 'Publish Ash for win-x64 first'
 shutil.copy2(root/'README.md',portable/'README.md');shutil.copytree(root/'third-party',portable/'third-party',dirs_exist_ok=True)
-bundles=[('Ash-0.1.0-Windows-x64-Preview.zip',portable),('Ash-0.1.0-Source.zip',root)]
+version=ET.parse(root/'src/Ash/Ash.csproj').findtext('.//Version')
+assert version, 'Project version must be set'
+bundles=[(f'Ash-{version}-Windows-x64-Preview.zip',portable),(f'Ash-{version}-Source.zip',root)]
 for filename, base in bundles:
     zpath=dist/filename
     with zipfile.ZipFile(zpath,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

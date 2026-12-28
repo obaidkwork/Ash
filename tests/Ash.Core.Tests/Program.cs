@@ -12,6 +12,9 @@ Check(Address.Interpret("https://username:pass@example.org")==null,"Credentials 
 Check(Address.Interpret("https://example.org\nfoo")==null,"control characters blocked");
 Check(Address.Interpret("custom://test")==null,"custom scheme blocked");
 Check(Address.Interpret(" ")==null,"blank input");
+Check(Address.Interpret("https://example.org/\n")==null,"trailing control character blocked");
+Check(Address.Interpret("\texample.org")==null,"leading control character blocked");
+Check(!Address.IsWeb("https://example.org/\n"),"session URL rejects control character");
 var dir=Path.Combine(Path.GetTempPath(),"ash-state-test-"+Guid.NewGuid().ToString("N"));
 try{
  var storage=new StateStore(dir);var state=storage.Load();Check(state.Workspaces.Count==1&&state.Workspaces[0].Tabs.Count==1,"new session");
@@ -24,5 +27,43 @@ try{
  Check(loaded.Shortcuts.Last().Children!.Count==1&&loaded.Bookmarks.Count==1,"shortcuts, folders and bookmarks restored");
  loaded.Workspaces[0].Tabs[0].Url="javascript:alert(1)";loaded.Workspaces[0].Groups.Clear();loaded.Normalize();Check(loaded.Workspaces[0].Tabs[0].Url==""&&loaded.Workspaces[0].Tabs[0].GroupId==null,"invalid session values normalized");
  File.WriteAllText(storage.PathName,"broken JSON");var fallback=storage.Load();Check(storage.LoadFailed&&fallback.Workspaces.Count==1,"corrupt session handled");storage.Save(fallback);Check(Directory.GetFiles(dir,"session.json.corrupt-*").Length==1,"corrupt original preserved");
-}finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+ // Two successful saves preserve the preceding good snapshot.
+ var durableDir=Path.Combine(dir,"durability");var durable=new StateStore(durableDir);
+ var original=durable.Load();original.Workspaces[0].Name="Recovered workspace";original.Workspaces[0].Tabs[0].Url="https://example.org/";
+ durable.Save(original);original.Workspaces[0].Name="Newest";durable.Save(original);
+ Check(File.Exists(durable.BackupPath),"previous session backup created");
+ Check(durable.Load().Workspaces[0].Name=="Newest","primary preferred over backup");
+ File.WriteAllText(durable.PathName,"{invalid");
+ var recovered=durable.Load();
+ Check(durable.LoadFailed&&durable.RecoveredFromBackup&&recovered.Workspaces[0].Name=="Recovered workspace","recover last known good session");
+ Check(File.ReadAllText(durable.PathName)=="{invalid","damaged primary untouched until successful save");
+ var backupBefore=File.ReadAllText(durable.BackupPath);
+ durable.Save(recovered);
+ Check(File.ReadAllText(durable.BackupPath)==backupBefore,"recovery save preserves last good backup");
+ Check(Directory.GetFiles(durableDir,"session.json.corrupt-*").Single() is string archived&&File.ReadAllText(archived)=="{invalid","damaged session archived byte for byte");
+ Check(durable.Load().Workspaces[0].Name=="Recovered workspace"&&!durable.RecoveredFromBackup,"recovered primary restored");
+ File.Delete(durable.PathName);
+ Check(durable.Load().Workspaces[0].Name=="Recovered workspace"&&durable.RecoveredFromBackup,"missing primary recovered from backup");
+ durable.Save(recovered);Check(!Directory.GetFiles(durableDir,"session.json.tmp-*").Any(),"temporary save files cleaned");
+ File.WriteAllText(durable.PathName,"null");File.WriteAllText(durable.BackupPath,"broken");
+ Check(durable.Load().Workspaces.Count==1&&durable.LoadFailed&&!durable.RecoveredFromBackup,"both unreadable sessions handled");
+ durable.Save(recovered);
+ Check(File.ReadAllText(durable.BackupPath)=="broken","unreadable backup preserved during recovery");
+ // Repair malformed values without discarding other valid tabs and shortcuts.
+ var dupe=Guid.NewGuid();var groupId=Guid.NewGuid();var malformed=new BrowserState {
+   Workspaces=[null!,new(){Id=Guid.Empty,Name=null!,Tabs=[null!,new(){Id=dupe,Url="https://example.org/",Title=null!,GroupId=groupId},new(){Id=dupe,Url="https://example.com/",Title="Valid"}],Groups=[null!,new(){Id=groupId,Name=null!},new(){Id=groupId,Name="Other"}]},new(){Id=Guid.Empty,Tabs=[new(){Id=dupe,Url="https://example.net/"}]}],
+   Shortcuts=[null!,new(){Title=null!,Url="https://example.org/"},new(){Title=null!,Children=[null!,new(){Title=null!,Url="https://example.net/"},new(){Url="file:///bad"},new(){Children=[]}]}],
+   Bookmarks=[null!,new(){Title=null!,Url="https://example.org/"}]
+ };
+ malformed.Normalize();
+ Check(malformed.Workspaces.Count==2&&malformed.Workspaces.Select(w=>w.Id).Distinct().Count()==2&&malformed.Workspaces.All(w=>w.Id!=Guid.Empty),"repair invalid workspace IDs and null workspace entries");
+ Check(malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id).Distinct().Count()==3,"unique tab IDs across all workspaces");
+ Check(malformed.Workspaces[0].Tabs[0].Title=="https://example.org/"&&malformed.Workspaces[0].Tabs[1].Title=="Valid","repair missing titles without losing valid tabs");
+ Check(malformed.Workspaces[0].Groups.Select(g=>g.Id).Distinct().Count()==2&&malformed.Workspaces[0].Tabs[0].GroupId==groupId,"repair groups while preserving original association");
+ Check(malformed.Shortcuts.Count==2&&malformed.Shortcuts[1].Children!.Count==1&&malformed.Shortcuts[1].Title=="Folder","repair malformed shortcut folders");
+ Check(malformed.Bookmarks.Count==1&&malformed.Bookmarks[0].Title=="https://example.org/","repair bookmark titles");
+ Check(malformed.Workspaces.All(w=>w.Tabs.Any(t=>t.Id==w.ActiveTab))&&malformed.Workspaces.Any(w=>w.Id==malformed.ActiveWorkspace),"repair active selections");
+ var ids=malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id).ToArray();malformed.Normalize();
+ Check(ids.SequenceEqual(malformed.Workspaces.SelectMany(w=>w.Tabs).Select(t=>t.Id)),"normalization idempotent");
+ }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
 Console.WriteLine($"{count} tests passed.");
