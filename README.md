@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.13
+# Ash — developer preview 0.1.14
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -21,6 +21,15 @@ These are approved design concepts, not screenshots of a tested Windows build.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.14
+
+- The floating bar now fills progressively clockwise from a fixed top-center point in the selected tint. The fill grows through WebView2's real navigation milestones, reaches the complete rim only on success, then disappears. Progress before completion is an estimate, not a measured byte percentage. The reduced-motion mode uses stepped fills.
+- Stale navigation events cannot reset or complete the current tab's progress. Lock and tab switching conceal the previous tab's indicator without interrupting its load.
+
+- Smaller full setup, about 138 MB rather than 210 MB (roughly 34% smaller). The browser and uninstaller share their byte-identical self-contained runtime; unnecessary Windows SDK assemblies were removed from setup. The installer remains offline-capable with the WebView2 runtime already installed, and previous Ash installations can use the existing in-app updater.
+- Uninstall staging verifies its runtime files and cleans the temporary worker, with locked files deferred until reboot. Existing confirmation, transactional upgrade, and profile preservation behavior are unchanged.
+- 210 automated checks passed; native Windows UI, clean installation, upgrade and uninstall verification remain pending.
 
 ## What’s new in 0.1.13
 

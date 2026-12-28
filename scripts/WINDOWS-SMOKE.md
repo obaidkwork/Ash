@@ -91,3 +91,16 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 
 - Open a controlled slow-loading HTTP/HTTPS page. The thin accent trace follows the entire rounded perimeter of the floating bar during main-frame loading, disappearing when loading completes or fails. It does not block pointer input or change toolbar padding. Test redirects, canceled overlapping loads, reload, back/forward and unsuccessful network loads. Switch to a blank/loaded tab during a slow page: indicator hides, then reappears when returning while that tab is still loading. Lock hides it; unlock restores it only when the selected tab is still loading. Switching Space or closing the loading tab clears its tracking.
 - Test narrow and maximized windows, sidebar animation, all DPI scales, light/dark and glass, alternate tint; with Windows animations disabled the trace should be a static full rim during loading.
+
+## Progressive toolbar loading rim (0.1.14)
+
+- Navigate to a slow fixture page with delayed document and image responses. Verify that the tinted stroke starts at the top center and grows clockwise around the same rounded bar (no moving dash, no periodic reset), reaching a complete rim briefly on successful navigation, then disappearing. On an error or cancelled navigation it disappears without pretending to complete. On a slow response it can pause before the next milestone; it represents estimated progress, not exact bytes.
+- Start a second navigation before the first completes; neither stale milestone nor stale completion may affect the second. Redirects should not rewind the fill. Switch tabs, switch Spaces, lock/unlock and close a loading tab; verify progress belongs only to the displayed unlocked tab.
+- Check Dark, Light, Glass, custom tint, reduced motion and a narrow window. Verify the stroke is non-interactive and does not alter padding or obscure controls.
+
+## Shared-runtime setup and uninstall (0.1.14)
+
+- Start the smaller full setup on a clean Windows x64 VM with WebView2 installed but no separate .NET 10 desktop runtime. Check the existing matte UI, explicit Install/Cancel, and Open Ash checkbox. Launch from Done and Start; verify the browser is unelevated.
+- Upgrade 0.1.13 via Check for updates, confirm smaller download, verify checksum, then click Install. Preserve tabs, Space state, shortcuts, appearance, history and locally managed profile data.
+- Verify the installation contains Ash-Uninstall.exe, its DLL, runtimeconfig/deps JSON and Ash-Uninstall.files alongside shared self-contained runtime files. Run Windows Installed apps → Ash Browser → Uninstall, cancel once, then confirm. Verify Program Files\Ash and the uninstaller registration are removed while the profile remains; worker cleanup must remove unlocked files and schedule locked files and their parent directories for deletion at reboot. Restart and check no recognized temporary worker remains.
+- Test corrupt/missing worker component on a disposable installation; uninstall must refuse staging and direct the tester to repair via the full setup. Never test corruption against a user's real install.

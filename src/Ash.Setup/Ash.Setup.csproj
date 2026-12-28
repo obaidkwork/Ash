@@ -1,14 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <SetupMode Condition="'$(SetupMode)'==''">Install</SetupMode>
     <AssemblyName Condition="'$(SetupMode)'=='Install'">Ash-Setup</AssemblyName>
     <AssemblyName Condition="'$(SetupMode)'=='Uninstall'">Ash-Uninstall</AssemblyName>
     <DefineConstants Condition="'$(SetupMode)'=='Uninstall'">$(DefineConstants);ASH_UNINSTALL</DefineConstants>
-    <Version>0.1.13</Version><Product>Ash Browser</Product>
+    <Version>0.1.14</Version><Product>Ash Browser</Product>
     <ApplicationIcon>../Ash/assets/Ash.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
-    <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Installer remains a portable single-file WPF app. Uninstaller shares
+         the installed browser's byte-identical self-contained WPF runtime. -->
+    <PublishSingleFile Condition="'$(SetupMode)'=='Install'">true</PublishSingleFile>
+    <PublishSingleFile Condition="'$(SetupMode)'=='Uninstall'">false</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(SetupMode)'=='Install'">true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(SetupMode)'=='Install'">true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>

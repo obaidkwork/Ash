@@ -28,45 +28,86 @@ public static class SetupApp
     [STAThread] public static void Main(string[] args)
     {
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
+        string? workerToRemove=null;
         try
         {
             // A ShellExecute update launched by an older Ash may inherit the installed
             // directory as its working directory. Windows then locks the very directory
             // setup needs to rename, even after the browser process exits.
             if(string.IsNullOrWhiteSpace(ProgramFiles))throw new IOException("Could not locate Program Files.");
+            if((File.GetAttributes(ProgramFiles)&FileAttributes.ReparsePoint)!=0)throw new IOException("Program Files is not a normal directory.");
             Directory.SetCurrentDirectory(ProgramFiles);
+            if(Removing&&!string.Equals(Path.GetDirectoryName(Environment.ProcessPath),InstallDir,StringComparison.OrdinalIgnoreCase))
+            {
+                var dir=Path.GetDirectoryName(Environment.ProcessPath)!;
+                if(args.Length!=2||args[0]!="--worker"||!int.TryParse(args[1],out var parent)||parent<=0
+                    ||!UninstallWorkerFiles.OwnsWorker(dir,ProgramFiles)
+                    ||!string.Equals(Path.GetFileName(Environment.ProcessPath),"Ash-Uninstall.exe",StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Run the uninstaller from Windows Installed apps or the Ash installation folder.");
+                InstallerFiles.RejectReparseTree(dir);
+                workerToRemove=dir;
+            }
             int? updaterPid=null;
             if(!Removing&&args.Length==2&&args[0]=="--wait-for-ash"&&int.TryParse(args[1],out var pid)&&pid>0)updaterPid=pid;
             using var mutex=new System.Threading.Mutex(false,@"Global\Ash.Browser.Setup");
             bool locked=false;
             try{locked=mutex.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
             if(!locked){MessageBox.Show("Another Ash setup is already running.","Ash");return;}
-            // A running executable cannot delete itself on Windows. First uninstall launch copies
-            // the signed-in user's chosen uninstaller into an administrator-owned sibling folder.
-            if(Removing&&string.Equals(Path.GetDirectoryName(Environment.ProcessPath),InstallDir,StringComparison.OrdinalIgnoreCase))
+            TryCleanupOldWorkers(workerToRemove);
+            // The uninstaller now shares Ash's installed self-contained runtime.
+            // Stage only its verified, enumerated runtime and uninstall files in
+            // an administrator-owned sibling before freeing the install directory.
+            if(Removing&&workerToRemove==null)
             {
-                if(!InstallerFiles.OwnsDirectory(InstallDir))throw new IOException("This is not a recognized Ash installation.");
-                var temp=Path.Combine(ProgramFiles,"Ash.Uninstall-"+Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(temp);
+                var temp=Path.Combine(ProgramFiles,UninstallWorkerFiles.Prefix+Guid.NewGuid().ToString("N"));
+                UninstallWorkerFiles.Stage(InstallDir,temp,ProgramFiles);
                 var copy=Path.Combine(temp,"Ash-Uninstall.exe");
-                File.Copy(Environment.ProcessPath!,copy);
                 var psi=new ProcessStartInfo(copy){UseShellExecute=true,WorkingDirectory=ProgramFiles};psi.ArgumentList.Add("--worker");psi.ArgumentList.Add(Environment.ProcessId.ToString());
-                mutex.ReleaseMutex(); locked=false;
-                Process.Start(psi); return;
+                mutex.ReleaseMutex();locked=false;
+                try{Process.Start(psi);return;}
+                catch{TryCleanupWorker(temp);throw;}
             }
             if(Removing)
             {
-                var dir=Path.GetDirectoryName(Environment.ProcessPath)!;
-                if(args.Length!=2||args[0]!="--worker"||!int.TryParse(args[1],out int parent)||!string.Equals(Path.GetDirectoryName(dir),ProgramFiles,StringComparison.OrdinalIgnoreCase)||!Path.GetFileName(dir).StartsWith("Ash.Uninstall-",StringComparison.Ordinal))
-                    throw new IOException("Run the uninstaller from Windows Installed apps or the Ash installation folder.");
-                // Wait briefly for the installed executable to exit before removing it.
+                // Wait for the original uninstaller process to release its apphost
+                // and shared runtime DLLs before moving/deleting the installation.
+                int parent=int.Parse(args[1]);
                 try{using var p=Process.GetProcessById(parent);if(p.ProcessName=="Ash-Uninstall"&&!p.WaitForExit(60000))throw new IOException("The previous uninstaller is still closing. Please retry.");}catch(ArgumentException){}
-                app.Exit+=(_,_)=>{MoveFileEx(Environment.ProcessPath!,null,4);MoveFileEx(dir,null,4);};
             }
             var win=new SetupWindow(Removing,InstallDir,p=>Run(p,updaterPid),()=>InstalledBrowserLaunch.Open(InstallDir,ProgramFiles));app.Run(win);
             if(locked)mutex.ReleaseMutex();
         }
         catch(Exception ex){MessageBox.Show(ex.Message,"Ash setup",MessageBoxButton.OK,MessageBoxImage.Error);}
+        finally{if(workerToRemove!=null)TryCleanupWorker(workerToRemove);}
+    }
+    static void TryCleanupOldWorkers(string? current)
+    {
+        try
+        {
+            // A power loss or failed reboot deletion must not strand a large
+            // worker forever. Skip the current child and recently staged siblings.
+            foreach(var path in Directory.GetDirectories(ProgramFiles,UninstallWorkerFiles.Prefix+"*"))
+                if(!string.Equals(path,current,StringComparison.OrdinalIgnoreCase)
+                    && Directory.GetCreationTimeUtc(path)<DateTime.UtcNow.AddHours(-24)
+                    && UninstallWorkerFiles.OwnsWorker(path,ProgramFiles))
+                {
+                    try{UninstallWorkerFiles.Cleanup(path,ProgramFiles,p=>MoveFileEx(p,null,4));}
+                    catch(IOException){}catch(UnauthorizedAccessException){}
+                }
+        }
+        catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    static void TryCleanupWorker(string dir)
+    {
+        try
+        {
+            // Remove unlocked files now; mapped files are removed at next reboot
+            // before their directories. Never queue deletions outside a recognized worker.
+            if(!UninstallWorkerFiles.Cleanup(dir,ProgramFiles,path=>MoveFileEx(path,null,4)))
+                MessageBox.Show("Windows could not fully clean the temporary Ash uninstaller. The browser's profile was not touched. You can restart and retry cleanup by running Ash setup.","Ash setup");
+        }
+        catch(IOException){}
+        catch(UnauthorizedAccessException){}
     }
     static void WaitForBrowser(IProgress<(double Value,string Text)> progress,int? updaterPid)
     {
@@ -123,7 +164,8 @@ public static class SetupApp
         {
             Directory.CreateDirectory(stage);
             using var payload=typeof(SetupApp).Assembly.GetManifestResourceStream("Ash.InstallPayload.zip")??throw new IOException("The install package is missing.");
-            InstallerFiles.Extract(payload,stage,p=>progress.Report((5+p*76,"Installing Ash…")));
+            InstallerFiles.Extract(payload,stage,p=>progress.Report((5+p*71,"Installing Ash…")));
+            progress.Report((77,"Verifying the shared runtime…"));UninstallWorkerFiles.ValidateInstall(stage);
             progress.Report((83,"Finalizing installation…"));
             if(hadExisting)
             {

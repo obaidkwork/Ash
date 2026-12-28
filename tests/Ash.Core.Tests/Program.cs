@@ -5,6 +5,7 @@ using Ash.Setup;
 using Ash;
 int count=0;
 void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);Console.WriteLine("PASS "+test);count++;}
+UninstallWorkerTests.Run(Check);
 Check(Address.Interpret("example.org")=="https://example.org/","bare domain");
 Check(Address.Interpret("https://example.org/a?q=abc")=="https://example.org/a?q=abc","HTTPS URL");
 Check(Address.Interpret("http://localhost:8000/")=="http://localhost:8000/","local web URL");
@@ -304,13 +305,29 @@ navState.Start(otherNav,5);Check(navState.Complete(firstNav,18)&&!navState.IsLoa
 navState.Forget(otherNav);Check(!navState.IsLoading(otherNav,false),"close or process failure clears trace");
 navState.Start(firstNav,20);navState.Clear();Check(!navState.IsLoading(firstNav,false),"Space change clears old load state");
 Check(Math.Abs(ToolbarTraceGeometry.Perimeter(700,40,10)-(2*(700+40-40)+20*Math.PI))<.001&&ToolbarTraceGeometry.Perimeter(0,42,12)==0,"rounded perimeter is responsive and safe");
+var progressNav=new NavigationActivity();var progressTab=Guid.NewGuid();
+progressNav.Start(progressTab,42);
+Check(progressNav.Progress(progressTab,false) is {Milestone:NavigationMilestone.Starting,Target:.28},"initial progress is below full rim");
+Check(progressNav.Advance(progressTab,42,NavigationMilestone.Content)&&progressNav.Progress(progressTab,false) is {Target:.68},"content loading advances the estimated rim");
+Check(progressNav.Start(progressTab,42,true),"current redirect accepted");
+Check(progressNav.Progress(progressTab,false) is {Target:.68},"redirect does not reset progress");
+Check(!progressNav.Advance(progressTab,41,NavigationMilestone.Document)&&!progressNav.Advance(progressTab,42,NavigationMilestone.Starting),"stale and regressive milestones ignored");
+Check(progressNav.Advance(progressTab,42,NavigationMilestone.Document)&&progressNav.Progress(progressTab,false) is {Target:.94},"document parsed approaches but cannot reach 100 percent");
+Check(progressNav.Progress(progressTab,true)==null&&progressNav.Progress(progressTab,false) is {Target:.94},"lock conceals but retains in-flight progress");
+progressNav.Start(progressTab,43);
+Check(!progressNav.Start(progressTab,42,true),"stale redirect cannot replace current navigation");
+Check(!progressNav.Complete(progressTab,42)&&progressNav.Progress(progressTab,false) is {Id:43,Target:.28},"new navigation resets progress and ignores superseded completion");
+Check(progressNav.Complete(progressTab,43)&&progressNav.Progress(progressTab,false)==null,"matching completion ends progress tracking");
+var rim=ToolbarTraceGeometry.Perimeter(700,40,10);
+Check(ToolbarTraceGeometry.FilledLength(700,40,10,0)==0&&ToolbarTraceGeometry.FilledLength(700,40,10,1)==rim&&ToolbarTraceGeometry.FilledLength(700,40,10,.5)==rim/2,"rim fill covers zero, half and full perimeter");
+Check(ToolbarTraceGeometry.FilledLength(700,40,10,-1)==0&&ToolbarTraceGeometry.FilledLength(700,40,10,double.NaN)==0&&ToolbarTraceGeometry.FilledLength(700,40,10,2)==rim,"rim fraction clamps malformed inputs");
 Console.WriteLine($"{count} tests passed.");
 
 
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,12),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,13),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try
