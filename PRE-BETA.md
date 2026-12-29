@@ -12,13 +12,28 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.26 non-blocking popup dispatch (native retest pending)
+## Current published preview — v0.1.26 non-blocking popup dispatch (core native retest passed)
 
 [v0.1.26](https://github.com/obaidkwork/Ash/releases/tag/v0.1.26), checked source `a60eadf0bf1a8cd539305fd1e86e255635ae2b55`, Windows x64 setup 138,519,150 bytes, SHA-256 `4316af4316ea02a5fb8204576d8665cf11cb0e47e7d7fc61578b2ec9eff8e131` verified against the official published release asset.
 
 The v0.1.25 native upgrade succeeded but both scripted and target-blank popup requests stalled, with no GET to the intended popup. The precise failing runtime operation was not independently instrumented. Remove the native new-window deferral entirely: initialize one never-navigated hidden composition control outside the callback, using the same live window environment/profile. Assign only a ready, same-generation child. A cold user-initiated HTTP(S) request opens an ordinary tab after the callback returns, without claiming opener linkage; a cold blank request is blocked, not emulated. Do not touch a renderer or await UI initialization while the opener is blocked. Clear unused spares on lock, switch, retry or engine failure.
 
 Native test: verify ordinary link and direct scripted popup both load without an unresponsive renderer, then verify opener messaging and tab-scoped close when the spare is ready. Repeat rapid requests while the spare is cold (links still open; blank does not create a ghost), direct blank-then-HTTP after warmup, blocked schemes/background requests, private isolation, user close and lock/switch races. Confirm at most one hidden spare and its resource cost. 394 automated checks; cross-target build does not prove native behavior. Not a beta.
+
+### Native upgrade and popup retest — 2026-12-30
+
+Obaid-VM, Windows x64 build 26300.10251, WebView2 159.0.4402.78, DPI 96. In-app 0.1.25 → 0.1.26 upgrade passed: release, download, independently matched SHA-256, explicit Install update and owner-completed elevated setup. The executable reports 0.1.26; QA Studio and its three tabs and appearance were retained.
+
+| Case | Observed result |
+| --- | --- |
+| Direct scripted popup | Pass: 3→4 tabs; child loaded local /popup.html with "Opener present." The child's window.close returned to the opener, 4→3 tabs, with "Popup opener message received." |
+| Blank then web | Pass: initial about:blank, then HTTP navigation after the fixture's delay; opener present, postMessage received, child-only close; 3→4→3 tabs. |
+| Ordinary target-blank link | Pass: child loaded and displayed "No opener." Its close button closed only the child; normal browser remained. |
+| Blocked and background requests | Pass: data URI created no new tab. Timer popup after switching to a new tab created no additional tab; fixture showed the timer was triggered and original page remained responsive. |
+| Regular tab and window close | Pass: navigating directly to /popup.html in an ordinary tab and invoking window.close left Ash and the tab open. Explicit tab close and titlebar X worked; normal session was saved as valid JSON. |
+| Private popup | Pass: separate private window, 1→2→1 tabs, opener present and message received, normal window remained unchanged. User-close private window; zero private folder entries afterwards and the unique private test URL marker was not present in normal session.json. |
+
+Loopback served five successful popup target GETs; no renderer-stop screen or extra unexpected tab observed. The original GitHub, YouTube and empty tabs were restored and the local server stopped. One hidden about:blank accessibility pane was visible alongside the active test page, with no corresponding spare in tab counts. Cold-target fallback and rapid request races, lock/switch races and resource overhead have not been independently instrumented; real-world sign-in/media and default-link dispatch remain outstanding. The previously reproduced core popup blocker is resolved on this specific environment, not a production security or compatibility certification.
 
 ## Previous published preview — v0.1.25 popup lifecycle remediation (native retest failed)
 
@@ -108,7 +123,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 | Drift unpacked | Minimized control, regular and Shorts PiP navigation |
 | Chrome Web Store and Edge Add-ons | Catalog only; direct installation not supported |
 
-Known limitations: Google or other identity providers may reject embedded browsers. User-initiated new tabs worked in v0.1.24. Native v0.1.25 retest stalled and stopped the renderer on both direct scripted popup and ordinary target-blank link; repair and retest are required. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
+Known limitations: Google or other identity providers may reject embedded browsers. Native v0.1.25 retest stalled and stopped the renderer on both direct scripted popup and ordinary target-blank link. v0.1.26 passed the core loopback popup regression, including opener messaging, child-only close and private window; cold-target races and real identity-provider flows remain unverified. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
 
 ### Local test fixture (no personal data)
 
