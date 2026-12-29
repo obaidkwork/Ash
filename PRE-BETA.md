@@ -18,6 +18,22 @@ The project owner approved implementing Studio onboarding before native Windows 
 
 Work-area-aware startup sizing and normal-state restoration address the small-display titlebar clipping observed in the v0.1.23 native smoke. Eight added geometry regressions pass (355 total automated checks). Native retest (2026-12-29): v0.1.23 found v0.1.24 in the in-app updater, displayed the new release notes, downloaded the 132.1 MiB installer, verified GitHub SHA-256 and waited for explicit Install update. Ash closed after verified Windows setup launched; elevated setup was completed by the owner. The installed executable reports 0.1.24 and Obaid K. Startup and maximize/restore retained visible titlebar and controls on the 1366×720 usable display, and close/reopen retained QA Studio, its two tabs and glass appearance without rerunning onboarding. Replay Studio, other taskbar positions, multiple monitors and DPI changes remain to be tested. This change does not establish full native compatibility.
 
+## Native compatibility and reliability — v0.1.24, 2026-12-29
+
+Obaid-VM, same native Windows/WebView2 environment as above; installed x64 developer preview 0.1.24. Tests used a disposable QA Studio Space and a loopback-only fixture, not personal credentials.
+
+| Case | Observed result |
+| --- | --- |
+| Download consent | Pass: foreground download displayed source and explicit consent; cancellation and acceptance worked. Downloads showed one completed harmless file; a delayed request after switching tabs produced no new completed item or prompt. |
+| Site permissions | Pass: loopback camera permission request returned denial. |
+| New tab and popup | Partial/fail: target-blank link opened a tab. Scripted window.open opened a tab with no opener; its window.close() closed the entire normal Ash window instead of just its own tab. Reopening recovered the session. Popup handling is a release blocker; opener/postMessage and tab-scoped closure need remediation and native retest. |
+| Inactive tab retention | Pass for observed retention: enabled five-minute tab sleeping, switched away for over five minutes, returned to unchanged scroll position, fictional form value and permission result; loopback server showed no new GET on return. Actual WebView2 suspension was not independently instrumented; protected-tab exclusions remain unverified. |
+| App-process crash recovery | Pass: force-stopped only the identified Ash test process twice (one with private window active). Relaunch restored QA Studio, all four normal tabs and active fixture URL, without onboarding. Unsubmitted form text is not persisted across a process crash. Renderer-specific recovery remains pending. |
+| Private isolation and cleanup | Pass: private history URL absent in normal History search, separate downloads empty, password/history/bookmark/extension management unavailable. Private directory count was zero after normal close. In a second private run, one temporary directory existed; after force-stop it remained, then Ash relaunch restored only normal tabs and removed the private directory. No real credentials used. |
+| Extension review | Pass: locally selected MV3 test manifest displayed exact folder, storage permission, loopback-only host and content-script sites with explicit install/cancel. Installation and functional execution pending owner approval; not a store compatibility pass. |
+
+No new binary was published as part of this QA session. This is partial native evidence, not a beta-readiness or comprehensive security certification.
+
 ## Previous published preview (native smoke baseline)
 
 - [v0.1.23](https://github.com/obaidkwork/Ash/releases/tag/v0.1.23) (28a7d1f): accurate onboarding theme previews, anchored tutorial badges, simplified default step and Obaid K. publisher metadata. 347 automated checks passed; Windows x64 setup payload and published SHA-256 `b94f3b2313a078f46fe1262fe9faa8197010c4a83db9c8d9a65b49047cef814d` verified. Native Windows status: **partial smoke passed; restored window placement failed**.
