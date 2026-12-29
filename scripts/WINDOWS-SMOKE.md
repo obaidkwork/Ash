@@ -150,6 +150,6 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 
 See [PRE-BETA.md](../PRE-BETA.md) for the complete native Windows matrix and local compatibility fixture. Test default-browser registration and link forwarding, security consent, cleanup, website and extension compatibility during the approved public beta test cycle; record outstanding or failed checks accurately.
 
-## First-launch Studio onboarding (0.1.22)
+## First-launch Studio onboarding (0.1.23)
 
-See the [Studio onboarding checklist](../PRE-BETA.md#studio-onboarding-0122--native-checks-pending). Use a clean disposable Windows profile and an existing upgraded profile; test full completion, skip, cancel, restart, replay, default-app settings, external links, both themes, glass and scaling.
+See the [Studio onboarding checklist](../PRE-BETA.md#studio-onboarding-0123--native-checks-pending). Use a clean disposable Windows profile and an existing upgraded profile; test full completion, skip, cancel, restart, replay, default-app settings, external links, both themes, glass and scaling.

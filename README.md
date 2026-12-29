@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.22
+# Ash — developer preview 0.1.23
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -43,6 +43,12 @@ This is an unsigned development preview, not a production release. Do not use it
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.23
+
+- Studio onboarding theme cards now display Ash’s actual new-tab gradient or selected wallpaper, with no decorative shapes. Dark, Light, tint and live glass previews remain interactive.
+- Tutorial badges 2 and 3 attach directly to the shortcut dock and floating navigation bar edges, keeping their positions aligned when the preview scales.
+- Simplified the optional default-browser step to one centered Open Windows settings button; Next continues without changing defaults.
 
 ## What’s new in 0.1.22
 

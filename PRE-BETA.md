@@ -2,7 +2,7 @@
 
 The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
-## Studio onboarding (0.1.22) — native checks pending
+## Studio onboarding (0.1.23) — native checks pending
 
 - Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
 - Finish applies chosen preferences and adds only unique Spaces with empty tabs. Restart shows the browser, not the wizard. Skip setup leaves current settings intact; closing an unfinished first run leaves it available next launch. An upgrade on an existing profile opens normally.
@@ -10,7 +10,7 @@ The project owner approved implementing Studio onboarding before native Windows 
 - External HTTP/HTTPS initial launch bypasses onboarding; open a second link during first-run and verify queued link reaches a normal window when setup closes. Windows Settings opens only by explicit click; never change defaults automatically.
 - Verify both first-launch branded splash transitions, and that closing setup leaves no orphan splash/window or saved completion marker. Check reduced motion, install-launch foreground, and no permanent always-on-top behavior.
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
-- Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Toggle Glass repeatedly with default sample and custom wallpaper and compare matte vs real frosted controls. Windows visual and functional checks are deferred, not passed.
+- Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Windows visual and functional checks are deferred, not passed.
 
 ## Current published preview
 

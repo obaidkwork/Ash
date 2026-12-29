@@ -7,7 +7,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using System.Windows.Shell;
 using Microsoft.Win32;
 
@@ -118,7 +117,7 @@ internal sealed class OnboardingWindow : Window
                     Heading(left,"Your default,\nyour choice.","Open web links in Ash.");
                     var box=new StackPanel{Margin=new Thickness(6)};var design=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,20,0,22)};
                     design.Children.Add(Card(MainWindow.Glyph("globe",Accent,38),false,22));design.Children.Add(Txt("  →  ",33,FontWeights.Light,Muted));design.Children.Add(Card(new Image{Source=AshBrand.Icon,Width=76,Height=76},false,15));box.Children.Add(design);
-                    var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};actions.Children.Add(Btn("Open Windows settings",DefaultSettings,true));actions.Children.Add(Btn("Not now",()=>Go(5)));box.Children.Add(actions);right.Children.Add(Card(box,false,22));break;
+                    var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};actions.Children.Add(Btn("Open Windows settings",DefaultSettings,true));box.Children.Add(actions);right.Children.Add(Card(box,false,22));break;
             }
         }
         var nav=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
@@ -209,26 +208,6 @@ internal sealed class OnboardingWindow : Window
             ok.Background=B("#393646");SetFooter(ok);
         }
     }
-    // In the material tiles, keep the same sample with or without Glass so the
-    // tint, edge, transparency and blur changes are immediately comparable.
-    // The abstract sample is used only in the compact teaching preview (never
-    // stored or applied as the user's wallpaper).
-    void AddMaterialSample(Grid page,BrowserAppearance appearance)
-    {
-        if(wallpaper!=null)return;
-        var light=appearance.Theme=="Light";
-        var basis=light?"#f5f5f5":"#202020";
-        var art=new Grid{Height=66,VerticalAlignment=VerticalAlignment.Bottom,ClipToBounds=true};
-        var colors=new[]{appearance.Tint,"#d3a39a","#86b7cb"};
-        for(int i=0;i<colors.Length;i++)
-        {
-            var swatch=new Ellipse{Width=115,Height=115,HorizontalAlignment=i==0?HorizontalAlignment.Left:i==2?HorizontalAlignment.Right:HorizontalAlignment.Center,
-                VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-45),
-                Fill=Raw(BrowserPalette.Mix(basis,colors[i],light?.66:.58))};
-            art.Children.Add(swatch);
-        }
-        page.Children.Add(art);
-    }
     FrameworkElement Preview(BrowserAppearance appearance,bool teaching)
     {
         Brush P(string hex)=>Raw(BrowserPalette.Color(hex,appearance));
@@ -242,10 +221,9 @@ internal sealed class OnboardingWindow : Window
             var spaces=new Border{VerticalAlignment=VerticalAlignment.Bottom,Background=P("#30323a"),CornerRadius=new CornerRadius(5),Padding=new Thickness(6),Child=Txt("Spaces\nPersonal   ⌄",10,FontWeights.Medium,P("#efeff5"))};side.Children.Add(spaces);frame.Children.Add(side);
             var n=Number("1");n.HorizontalAlignment=HorizontalAlignment.Right;n.VerticalAlignment=VerticalAlignment.Top;side.Children.Add(n);
         }
-        // A separate source holds the webpage and optional local wallpaper.
+        // Use the actual new-tab gradient or chosen wallpaper in every preview.
         // Both control surfaces are outside this source (no recursive brush).
         var page=new Grid{ClipToBounds=true};var samplePage=new Grid{ClipToBounds=true,Background=wallpaper!=null?new ImageBrush(wallpaper){Stretch=Stretch.UniformToFill}:AshVisuals.NewTabBackground(appearance)};page.Children.Add(samplePage);
-        if(!teaching)AddMaterialSample(samplePage,appearance);
         Grid.SetColumn(page,1);frame.Children.Add(page);
         var greeting=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,teaching?69:50)};
         var ink=wallpaper!=null?(WallpaperContrast.UseDarkInk(wallpaper)?Brushes.Black:Brushes.White):P("#efeff5");
@@ -269,15 +247,21 @@ internal sealed class OnboardingWindow : Window
         // is intentional; with Glass off the same controls stay opaque.
         AshVisuals.ApplyGlassSurface(shelf,appearance,true);AshVisuals.ApplyGlassSurface(bar,appearance,false);
         if(appearance.GlassEnabled){var frost=new FrostedBackdrop(samplePage,shelf);page.Children.Add(frost);frost.SetEnabled(true);}
-        page.Children.Add(shelf);
+        page.Children.Add(teaching?WithAttachedBadge(shelf,"2"):shelf);
         if(appearance.GlassEnabled){var frost=new FrostedBackdrop(samplePage,bar);page.Children.Add(frost);frost.SetEnabled(true);}
-        page.Children.Add(bar);
-        if(teaching)
-        {
-            var n2=Number("2");n2.HorizontalAlignment=HorizontalAlignment.Left;n2.VerticalAlignment=VerticalAlignment.Bottom;n2.Margin=new Thickness(38,0,0,48);page.Children.Add(n2);
-            var n3=Number("3");n3.HorizontalAlignment=HorizontalAlignment.Left;n3.VerticalAlignment=VerticalAlignment.Bottom;n3.Margin=new Thickness(8,0,0,15);page.Children.Add(n3);
-        }
+        page.Children.Add(teaching?WithAttachedBadge(bar,"3"):bar);
         return new Border{Height=teaching?340:119,CornerRadius=new CornerRadius(9),BorderBrush=P("#42454e"),BorderThickness=new Thickness(1),ClipToBounds=true,Child=window,IsHitTestVisible=false};
+    }
+    // Keep the tutorial badge attached to the control's actual left edge.
+    // The wrapper follows the control's size and position as the preview scales;
+    // the badge overlaps the edge slightly without covering any control glyph.
+    Grid WithAttachedBadge(Border control,string number)
+    {
+        var anchor=new Grid{HorizontalAlignment=control.HorizontalAlignment,VerticalAlignment=control.VerticalAlignment,Margin=control.Margin};
+        control.Margin=new Thickness(0);anchor.Children.Add(control);
+        var badge=Number(number);badge.Margin=new Thickness(0);badge.HorizontalAlignment=HorizontalAlignment.Left;badge.VerticalAlignment=VerticalAlignment.Center;
+        badge.RenderTransform=new TranslateTransform(-16,0);anchor.Children.Add(badge);
+        return anchor;
     }
     void DefaultSettings()
     {
