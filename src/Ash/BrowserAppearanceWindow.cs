@@ -252,7 +252,7 @@ internal sealed class BrowserAppearanceWindow:AshDialog
         wallpaperLabel.Text=image==null?"Default background":imported?"New image selected":"Custom wallpaper";
         info.Text="Your wallpaper stays on this device. Glass blurs the page and wallpaper behind the floating controls.";
     }
-    static ControlTemplate GlassSwitchTemplate()
+    internal static ControlTemplate GlassSwitchTemplate()
     {
         var template=new ControlTemplate(typeof(CheckBox));
         var switchHost=new FrameworkElementFactory(typeof(Grid));switchHost.AppendChild(AshVisuals.Interaction());

@@ -17,12 +17,31 @@ internal sealed class BrowserSession
     readonly DispatcherTimer saveTimer=new(DispatcherPriority.Background);
     Window? saveOwner;
     bool saveFailed;
+    bool onboarding;
+    readonly List<string> onboardingLinks=[];
     public BrowserSession(string directory)
     {
         Directory=directory;Store=new StateStore(directory);State=Store.Load();Downloads=new DownloadTracker(State);
         saveTimer.Tick+=(_,_)=>SaveNow(saveOwner);
         AshTheme.Apply(State.Appearance);
         CleanupClosedPrivateFolders();
+    }
+    public void StartWithOnboarding(string? url)
+    {
+        if(!OnboardingFlow.ShouldOffer(State,url)){Start(url);return;}
+        onboarding=true;
+        try
+        {
+            var tour=new OnboardingWindow(this);
+            tour.ShowDialog();
+        }
+        finally{onboarding=false;AshTheme.Apply(State.Appearance);}
+        // Closing the first-launch window exits unless an external link arrived.
+        // Skip setup is an explicit action that completes the marker.
+        if(State.OnboardingVersion == 0 && onboardingLinks.Count==0)return;
+        Start(onboardingLinks.FirstOrDefault());
+        foreach(var link in onboardingLinks.Skip(1))OpenExternalUrl(link);
+        onboardingLinks.Clear();
     }
     public MainWindow Start(string? url=null)
     {
@@ -39,6 +58,7 @@ internal sealed class BrowserSession
     public bool OpenExternalUrl(string url)
     {
         if(DefaultBrowserContract.NormalizeUrl(url) is not string link)return false;
+        if(onboarding){if(onboardingLinks.Count>=16)return false;onboardingLinks.Add(link);return true;}
         var window=windows.Where(w=>w.CanAcceptExternalUrl).OrderByDescending(w=>w.IsActive)
             .ThenByDescending(w=>w.SpaceId==State.ActiveWorkspace).FirstOrDefault();
         if(window!=null)window.OpenExternalUrl(link);

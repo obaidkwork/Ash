@@ -199,7 +199,7 @@ public sealed partial class MainWindow : Window
         }
         geometry.Freeze();glyphGeometry[name]=geometry;return geometry;
     }
-    static FrameworkElement Glyph(string name,Brush color,double size=17)
+    internal static FrameworkElement Glyph(string name,Brush color,double size=17)
     {
         var canvas=new Canvas{Width=24,Height=24};
         canvas.Children.Add(new ShapePath{Data=GlyphGeometry(name),Stroke=color,StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Fill=name=="play"?color:Brushes.Transparent,Stretch=Stretch.None});
@@ -853,6 +853,7 @@ public sealed partial class MainWindow : Window
         m.Items.Add(Item("Change appearance",()=>NextMenu(ShowAppearance),null,"palette"));
         if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Performance",()=>NextMenu(ShowPerformance),null,"play"));
         if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Set as default browser",()=>NextMenu(OpenDefaultSettings),null,"globe"));
+        if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Setup tour",()=>NextMenu(ShowSetupTour),null,"info"));
         m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates),null,"reload"));
         m.Items.Add(Item("About Ash Browser",()=>NextMenu(()=>new AboutWindow(this).ShowDialog()),"v"+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"info"));
         OpenMenu(m,anchor);
@@ -948,6 +949,13 @@ public sealed partial class MainWindow : Window
             };timer.Start();
         }
         ApplyWallpaper();ApplyGlassTreatment();BuildSidebar();SetSidebar(sidebarOpen);RenderShortcuts();RefreshChrome(true);
+    }
+    void ShowSetupTour()
+    {
+        if(isPrivate||lockedSpace)return;
+        var tour=new OnboardingWindow(session,true){Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        try{tour.ShowDialog();}
+        finally{session.RefreshAppearance();}
     }
     void ShowAppearance()
     {

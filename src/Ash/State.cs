@@ -31,6 +31,7 @@ public class BrowserState
     public List<Workspace> Workspaces { get; set; } = [new() { Name = "Personal" }];
     public Guid ActiveWorkspace { get; set; }
     public bool SidebarOpen { get; set; }
+    public int? OnboardingVersion { get; set; }
     public BrowserAppearance Appearance {get;set;} = new();
     public bool PasswordSavingEnabled {get;set;}=true;
     public bool SleepInactiveTabs {get;set;}
@@ -224,7 +225,7 @@ public class StateStore(string directory)
             }
             catch (JsonException) { /* Keep both unreadable inputs until a successful save. */ }
         }
-        var fresh = new BrowserState();
+        var fresh = new BrowserState { OnboardingVersion = !LoadFailed && !File.Exists(PathName) && !File.Exists(BackupPath) ? 0 : null };
         fresh.Normalize();
         return fresh;
     }

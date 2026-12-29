@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.20
+# Ash — developer preview 0.1.21
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -34,7 +34,7 @@ The original approved concept images are retained in [design/](design/).
 
 1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt, then click **Install** (or use the top-right × to close without changing files). The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut. On success, leave **Open Ash** checked and click **Done** to launch through the normal Windows desktop, or uncheck it to finish without launching.
 2. Open Ash from Start if you did not launch it from setup. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
-3. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
+3. On a genuinely new profile, explore the six-step Studio setup or select **Skip setup**. Existing profiles are not interrupted by upgrades; choose **Setup tour** in the browser menu to revisit it. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
@@ -44,12 +44,19 @@ This is an unsigned development preview, not a production release. Do not use it
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
 
+## What’s new in 0.1.21
+
+- Studio first-launch onboarding: six native screens with editorial typography, bento appearance and Space cards, a miniature floating-bar/sidebar tutorial, optional Windows default-apps settings and a ready screen.
+- Light/dark previews, independent glass toggle, existing tint palette and local wallpaper selection. Optional Work, Study and custom Spaces; existing tabs, data and profile selection are preserved. Changes are applied only on Start browsing. Skip setup retains the current settings; closing exits the unfinished first launch.
+- A completed marker is stored atomically with the session; older profiles do not see the wizard automatically. Setup tour is available in normal unlocked windows for explicit replay. An initial external link opens directly; links arriving during the first-launch wizard are queued and opened after it closes.
+- 336 automated checks passed; Windows x64 cross-build. Native first-launch layout, input, Windows default settings and restart remain pending in the public beta QA matrix. The preview remains unsigned.
+
 ## What’s new in 0.1.20
 
 - Windows HTTP/HTTPS default-browser registration. Open **Set as default browser** from the menu to use Windows Settings; Ash never changes your choice automatically. External links route into an unlocked normal window, including when Ash is already running. Private or locked Spaces are not reused. Native Windows registration, link routing and uninstall tests remain pending.
 - Explicit confirmation before new foreground downloads; hidden or locked download starts are rejected. Neutral connection icon avoids suggesting that HTTPS alone proves a site is safe. Private profile cleanup retries while Ash is running.
 - Updated privacy/security information and a local-only website/extension QA fixture. Supported WebView2 APIs, native sign-in/cookies, fullscreen and popup-dependent behavior require native verification. Direct store installation is unsupported.
-- The website retains its approved appearance controls and developer preview label. First-launch onboarding is intentionally deferred.
+- The website retains its approved appearance controls and developer preview label. First-launch onboarding was deferred in this release.
 
 ## What’s new in 0.1.19
 
@@ -247,7 +254,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline (December 29, 2026): v0.1.20 Windows x64 self-contained cross-publish with .NET SDK 10.0.405 and 320 passing cross-platform console checks; [release](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) payload and published SHA-256 verified. These do not establish native Windows launch, UI, performance, compatibility, install, upgrade or uninstall success. See `tests/Ash.Core.Tests`, `scripts/WINDOWS-SMOKE.md` and the [pre-beta gate](PRE-BETA.md).
+Previous cloud baseline (December 29, 2026): v0.1.20 Windows x64 self-contained cross-publish with .NET SDK 10.0.405 and 320 passing cross-platform console checks; [release](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) payload and published SHA-256 verified. These do not establish native Windows launch, UI, performance, compatibility, install, upgrade or uninstall success. See `tests/Ash.Core.Tests`, `scripts/WINDOWS-SMOKE.md` and the [pre-beta gate](PRE-BETA.md).
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

@@ -6,7 +6,7 @@
     <AssemblyName Condition="'$(SetupMode)'=='Install'">Ash-Setup</AssemblyName>
     <AssemblyName Condition="'$(SetupMode)'=='Uninstall'">Ash-Uninstall</AssemblyName>
     <DefineConstants Condition="'$(SetupMode)'=='Uninstall'">$(DefineConstants);ASH_UNINSTALL</DefineConstants>
-    <Version>0.1.20</Version><Product>Ash Browser</Product>
+    <Version>0.1.21</Version><Product>Ash Browser</Product>
     <ApplicationIcon>../Ash/assets/Ash.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Installer remains a portable single-file WPF app. Uninstaller shares
          the installed browser's byte-identical self-contained WPF runtime. -->

@@ -8,6 +8,36 @@ void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);C
 UninstallWorkerTests.Run(Check);
 BackgroundMemoryBudgetTests.Run(Check);
 StabilityChecks.Run(Check);
+Check(OnboardingFlow.ShouldOffer(new BrowserState{OnboardingVersion=0},null),"new profile offers first launch");
+Check(!OnboardingFlow.ShouldOffer(new BrowserState(),null),"legacy profile skips onboarding");
+Check(!OnboardingFlow.ShouldOffer(new BrowserState{OnboardingVersion=1},null),"completed first launch never repeats");
+Check(!OnboardingFlow.ShouldOffer(new BrowserState{OnboardingVersion=0},"https://example.org/"),"external link starts browser without blocking onboarding");
+Check(OnboardingFlow.PreviousStep(0)==0&&OnboardingFlow.NextStep(5)==5&&OnboardingFlow.NextStep(1)==2&&OnboardingFlow.PreviousStep(4)==3,"six-step flow clamps navigation");
+var firstRun=new BrowserState{OnboardingVersion=0};firstRun.Normalize();var initialId=firstRun.Workspaces[0].Id;
+var appearance=new BrowserAppearance{Theme="Light",GlassEnabled=true,Tint="#d495a0"};
+OnboardingFlow.Complete(firstRun,appearance,[new Workspace{Name="Work",Icon="briefcase",Color="#d495a0"},new Workspace{Name=" work "},new Workspace{Name="Personal"},new Workspace{Name=" Study ",Icon="folder",Color="#8eafd2"},new Workspace{Name="Bad\nName"}]);
+Check(firstRun.OnboardingVersion==1&&firstRun.Appearance.Theme=="Light"&&firstRun.Appearance.GlassEnabled&&firstRun.Appearance.Tint=="#d495a0","completion applies independent appearance settings");
+Check(firstRun.Workspaces.Count==3&&firstRun.Workspaces[0].Id==initialId&&firstRun.ActiveWorkspace==initialId,"first launch adds uniquely named spaces without changing existing selection");
+Check(firstRun.Workspaces[1].Name=="Work"&&firstRun.Workspaces[2].Name=="Study"&&firstRun.Workspaces[2].Tabs.Count==1&&firstRun.Workspaces[2].ActiveTab==firstRun.Workspaces[2].Tabs[0].Id,"new spaces have valid empty tabs and trimmed names");
+Check(OnboardingFlow.ValidSpaceName("  ")==null&&OnboardingFlow.ValidSpaceName(new string('x',41))==null,"invalid space name rejected");
+OnboardingFlow.Complete(firstRun,new BrowserAppearance(),[new Workspace{Name="Extra"}]);
+Check(firstRun.Workspaces.Count==3&&firstRun.Appearance.Theme=="Light","completion is idempotent");
+var skipped=new BrowserState{OnboardingVersion=0};OnboardingFlow.Complete(skipped,null,null);
+Check(skipped.OnboardingVersion==1&&skipped.Workspaces.Count==1&&skipped.Appearance.Theme=="Dark","skip keeps defaults and completes first launch");
+var oldProfile=new BrowserState();OnboardingFlow.Complete(oldProfile,appearance,[new Workspace{Name="Extra"}]);
+Check(oldProfile.OnboardingVersion==null&&oldProfile.Workspaces.Count==1,"onboarding cannot mutate upgraded profile");
+OnboardingFlow.Complete(oldProfile,appearance,[new Workspace{Name="Personal"},new Workspace{Name="Work"}],replay:true);
+Check(oldProfile.OnboardingVersion==1&&oldProfile.Workspaces.Count==2&&oldProfile.Appearance.Theme=="Light","explicit setup tour can apply choices without duplicating existing spaces");
+var onboardingTestFolder=Path.Combine(Path.GetTempPath(),"ash-onboarding-test-"+Guid.NewGuid().ToString("N"));
+try{
+ var onboardingStore=new StateStore(onboardingTestFolder);var fresh=onboardingStore.Load();
+ Check(fresh.OnboardingVersion==0&&OnboardingFlow.ShouldOffer(fresh,null),"empty store marks a new first launch");
+ OnboardingFlow.Complete(fresh,appearance,[new Workspace{Name="Work"}]);onboardingStore.Save(fresh);
+ var loaded=new StateStore(onboardingTestFolder).Load();
+ Check(loaded.OnboardingVersion==1&&loaded.Appearance.Theme=="Light"&&loaded.Workspaces.Count==2&&!OnboardingFlow.ShouldOffer(loaded,null),"completed marker survives atomic save and restart");
+ onboardingStore.Save(new BrowserState());
+ Check(new StateStore(onboardingTestFolder).Load().OnboardingVersion==null,"existing session with no marker is not treated as first launch");
+}finally{if(Directory.Exists(onboardingTestFolder))Directory.Delete(onboardingTestFolder,true);}
 Check(DefaultBrowserContract.Parse(["--open-url","https://example.org/a?x=1&y=2#top"])=="https://example.org/a?x=1&y=2#top","Windows link preserves query and fragment");
 Check(DefaultBrowserContract.Parse(["--open-url","http://example.org"])=="http://example.org/","Windows HTTP link normalized");
 Check(DefaultBrowserContract.Parse(["--open-url","file:///C:/secret.html"])==null&&DefaultBrowserContract.Parse(["--open-url","javascript:alert(1)"])==null,"Windows external handler rejects non-web links");

@@ -1,8 +1,16 @@
 # Ash pre-beta release gate
 
-Do not call the developer preview a public beta until native Windows verification, compatibility and security gates are complete. First-launch onboarding polish follows this gate; it is not part of the current work. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
+The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
-## Current baseline
+## Studio onboarding (0.1.21) — native checks pending
+
+- Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
+- Finish applies chosen preferences and adds only unique Spaces with empty tabs. Restart shows the browser, not the wizard. Skip setup leaves current settings intact; closing an unfinished first run leaves it available next launch. An upgrade on an existing profile opens normally.
+- Existing normal unlocked profile: open Setup tour from the menu; cancel/skip must preserve settings, finish applies explicit preferences and never replaces an existing Space. Verify theme refresh across windows and no unexpected page reload.
+- External HTTP/HTTPS initial launch bypasses onboarding; open a second link during first-run and verify queued link reaches a normal window when setup closes. Windows Settings opens only by explicit click; never change defaults automatically.
+- 336 cross-platform tests passed. Windows visual and functional checks are deferred, not passed.
+
+## Previous published baseline
 
 - [v0.1.20](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) (9b549ce) is the published unsigned test preview. 320 cross-platform checks passed and the Windows x64 setup payload and published SHA-256 were verified. Native Windows status: **pending**.
 - v0.1.19 is the prior version for upgrade tests. Default-browser registration, URL handoff, WPF/WebView2 execution and native compatibility still require Windows tests; source builds and pure tests are not substitutes.
@@ -49,4 +57,4 @@ Source review identified automatic foreground downloads without consent, cleanup
 
 - Keep developer preview label; link the latest verified installer and checksum, system requirements, privacy, security and support.
 - Retain real screenshots, approved appearance interactions, third-party notices and truthful limitations. Validate mobile/desktop links and interactive controls after deployment.
-- When all gates pass, polish first-launch onboarding; only then request approval for public beta.
+- Studio onboarding is implemented before native checks at the project owner’s request. Record native test results during the beta; request approval before promoting a developer preview.
