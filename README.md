@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.26
+# Ash — developer preview 0.1.27
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -43,6 +43,13 @@ This is an unsigned development preview, not a production release. Do not use it
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.27
+
+- Preserve the last completed document’s title and connection metadata when an interrupted attachment navigation leaves the exact same document visible. Never restore stale HTTPS metadata for new content or certificate failures.
+- Native WebView2 fullscreen events expand the active web content to the monitor, hiding the Ash titlebar, sidebar, dock and floating bar. A transient host cue explains how to exit; Escape or leaving the selected document restores the previous window state and chrome.
+- Scope immersive mode to a live, selected, foreground and unlocked tab; ordinary maximize continues to respect the Windows work area.
+- 410 automated checks passed. Native regression retest is required for the two fixes. This is a developer preview, not a public beta.
 
 ## What’s new in 0.1.26
 

@@ -9,6 +9,11 @@
 <button id="blocked-popup">Attempt blocked data popup</button>
 <button id="delayed-popup">Attempt popup in 6 seconds</button>
 <button id="download">Download harmless text</button>
+<a href="attachment">Navigate to server attachment</a>
+<button id="fullscreen">Enter immersive fullscreen</button>
+<section id="fullscreen-panel" style="background:#182238;color:white;padding:20px;text-align:center">
+<h2>Fullscreen fixture</h2><p>When fullscreen, Ash chrome and taskbar should disappear.</p>
+<button id="exit-fullscreen">Exit fullscreen</button><p id="fullscreen-status">Normal view</p></section>
 <button id="delayed">Attempt download in 6 seconds</button>
 <button id="permission">Request camera permission (no capture)</button>
 <p id="result">Waiting.</p><p id="extension">Extension not detected.</p>
@@ -25,6 +30,10 @@ document.querySelector('#blocked-popup').onclick=()=>{result.textContent='Blocke
 document.querySelector('#delayed-popup').onclick=()=>{result.textContent='Switch to another tab now; no popup should open.';setTimeout(()=>window.open('popup.html','ashDelayedFixture'),6000);};
 function download(){const a=document.createElement('a');a.href='sample.txt';a.download='ash-fixture.txt';a.click();}
 document.querySelector('#download').onclick=download;
+const panel=document.querySelector('#fullscreen-panel');
+document.querySelector('#fullscreen').onclick=async()=>{try{await panel.requestFullscreen();}catch(error){result.textContent=String(error);}};
+document.querySelector('#exit-fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();};
+document.addEventListener('fullscreenchange',()=>{document.querySelector('#fullscreen-status').textContent=document.fullscreenElement?'Fullscreen active':'Normal view';});
 document.querySelector('#delayed').onclick=()=>{result.textContent='Switch to another tab or lock the Space now.';setTimeout(download,6000);};
 document.querySelector('#permission').onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:true});stream.getTracks().forEach(t=>t.stop());result.textContent='Unexpectedly granted.';}catch{result.textContent='Permission denied.';}};
 </script>

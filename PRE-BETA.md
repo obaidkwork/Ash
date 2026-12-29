@@ -12,7 +12,13 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.26 non-blocking popup dispatch (core native retest passed)
+## Candidate preview — v0.1.27 download and fullscreen remediation (native retest pending)
+
+The native v0.1.26 tests below found two regressions. The candidate tracks the last successful document per live WebView. It restores metadata only for interrupted navigation with the exact same source and no intervening new document or certificate error; genuine failures remain failures. Download consent is unchanged. Fullscreen responds to the actual WebView2 fullscreen state of the foreground selected tab, expands to monitor bounds rather than the normal taskbar work area, hides chrome and shows a brief host origin/Escape cue. It restores prior layout and window state on exit; switching tabs, closing, navigation, lock and renderer failure cannot leave stale fullscreen ownership.
+
+Native regression: reproduce GitHub release asset download and cancel; verify title, current address, connection tooltip, progress reset and no new history entry. Try ordinary network/certificate errors (do not bypass warnings). Test fullscreen in maximized and restored windows using a silent local fixture and public video; verify monitor coverage, no chrome after the host cue, Escape and player-exit restoration, switching/closing tabs, lock and private windows, multiple monitor/taskbar positions and DPI. 410 automated checks passed, including 16 additional policy and metadata regressions. No native pass is claimed for this candidate.
+
+## Previous published preview — v0.1.26 non-blocking popup dispatch (core native retest passed)
 
 [v0.1.26](https://github.com/obaidkwork/Ash/releases/tag/v0.1.26), checked source `a60eadf0bf1a8cd539305fd1e86e255635ae2b55`, Windows x64 setup 138,519,150 bytes, SHA-256 `4316af4316ea02a5fb8204576d8665cf11cb0e47e7d7fc61578b2ec9eff8e131` verified against the official published release asset.
 
@@ -144,7 +150,7 @@ Known limitations: Google or other identity providers may reject embedded browse
 
 ### Local test fixture (no personal data)
 
-From the repository, serve `tests/fixtures/compat/site` with `python -m http.server 8765 --bind 127.0.0.1 --directory tests/fixtures/compat/site` and navigate Ash to `http://127.0.0.1:8765/`. Install the adjacent unpacked `tests/fixtures/compat/extension` folder through Ash's extension manager. The page reports whether the content script, worker and storage succeed. Disable/remove it and reload; repeat in private mode. Test explicit download acceptance/cancellation and a delayed download after switching tabs. Permission test should report denial. Stop the local server when finished.
+From the repository, run `python tests/fixtures/compat/serve.py` to serve the loopback fixture with a real attachment response and navigate Ash to `http://127.0.0.1:8765/`. Install the adjacent unpacked `tests/fixtures/compat/extension` folder through Ash's extension manager. The page reports whether the content script, worker and storage succeed. Disable/remove it and reload; repeat in private mode. Test explicit download acceptance/cancellation, navigational attachment title/connection retention, the fullscreen panel and Escape, and a delayed download after switching tabs. Permission test should report denial. Stop the local server when finished.
 
 ## Privacy/security — source review complete, native verification pending
 

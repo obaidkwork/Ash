@@ -75,12 +75,12 @@ internal static partial class WindowPlacement
     }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    public static bool ApplyWorkArea(IntPtr hwnd, IntPtr pointer, double minWidth, double minHeight)
+    public static bool ApplyWorkArea(IntPtr hwnd, IntPtr pointer, double minWidth, double minHeight,bool fullscreen=false)
     {
         var monitor = MonitorFromWindow(hwnd, DefaultToNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
-        var bounds = MaximizePlacement.FromWorkArea(info.Monitor.Pixels, info.Work.Pixels);
+        var bounds = MaximizePlacement.FromWorkArea(info.Monitor.Pixels, fullscreen?info.Monitor.Pixels:info.Work.Pixels);
         if (bounds.Width <= 0 || bounds.Height <= 0) return false;
         var limits = Marshal.PtrToStructure<MinMaxInfo>(pointer);
         limits.MaxPosition = new Point { X = bounds.X, Y = bounds.Y };
@@ -100,14 +100,14 @@ internal static partial class WindowPlacement
         return info.Work.Pixels;
     }
 
-    public static void ApplyAppearance(IntPtr hwnd,bool light=false)
+    public static void ApplyAppearance(IntPtr hwnd,bool light=false,bool fullscreen=false)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
-        int round = 2; // DWMWCP_ROUND: Windows controls rounding for maximized/snapped windows.
+        int round = fullscreen?1:2; // DWMWCP_ROUND: Windows controls rounding for maximized/snapped windows.
         DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
         int dark = light?0:1;
         DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
-        int border = light?0x00dadada:0x003b3b3b; // Native theme-matched outer border in COLORREF order.
+        int border = fullscreen?unchecked((int)0xfffffffe):light?0x00dadada:0x003b3b3b; // Native theme-matched outer border in COLORREF order.
         DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));
     }
 }

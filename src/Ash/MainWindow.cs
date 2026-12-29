@@ -34,6 +34,11 @@ public sealed partial class MainWindow : Window
     }
     public Guid SpaceId=>activeWorkspace;
     readonly LockWall lockOverlay;readonly Grid chromeRoot=new(),pageBackdrop=new(){ClipToBounds=true};
+    readonly Grid titleBar=new(),body=new();readonly Border frame=new();
+    readonly Border fullscreenHint=new(){Background=Brushes.Black,CornerRadius=new CornerRadius(8),Padding=new Thickness(18,12,18,12),Margin=new Thickness(12),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
+    readonly TextBlock fullscreenHintText=new(){Foreground=Brushes.White,FontSize=13,TextWrapping=TextWrapping.Wrap,MaxWidth=540};
+    DispatcherTimer? fullscreenHintTimer;
+    Guid? fullscreenTab;bool changingFullscreen;WindowState beforeFullscreen;WindowChrome? beforeFullscreenChrome;
     readonly FrostedBackdrop shelfFrost,toolbarFrost;
     readonly NavigationActivity navigationActivity=new();readonly ToolbarLoadTrace loadTrace=new();
     readonly StackPanel greeting=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
@@ -95,7 +100,7 @@ public sealed partial class MainWindow : Window
         outer.Children.Add(root);outer.Children.Add(lockOverlay);Content=outer;
         lockOverlay.MouseLeftButtonDown+=(_,e)=>{if(e.GetPosition(lockOverlay).Y>=36||e.OriginalSource is DependencyObject d&&AncestorButton(d))return;if(e.ClickCount==2)ToggleMaximize();else try{DragMove();}catch(InvalidOperationException){}};
 
-        var titleBar=new Grid{Background=Chrome,Margin=new Thickness(6,0,4,0)};
+        titleBar.Background=Chrome;titleBar.Margin=new Thickness(6,0,4,0);
         titleBar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(122)});titleBar.ColumnDefinitions.Add(new ColumnDefinition());titleBar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(122)});root.Children.Add(titleBar);
         var titleLeft=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};titleBar.Children.Add(titleLeft);
         titleLeft.Children.Add(new Image{Source=AshBrand.Icon,Width=22,Height=22,Margin=new Thickness(6,0,4,0)});
@@ -107,10 +112,10 @@ public sealed partial class MainWindow : Window
         var windowButtons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(windowButtons,2);titleBar.Children.Add(windowButtons);
         windowButtons.Children.Add(IconButton("min","Minimize",()=>WindowState=WindowState.Minimized,33,34));maximize=IconButton("max","Maximize",ToggleMaximize,33,34);windowButtons.Children.Add(maximize);windowButtons.Children.Add(IconButton("close","Close",Close,33,34));
         StateChanged+=(_,_)=>maximize.Content=Glyph(WindowState==WindowState.Maximized?"restore":"max",Text,14);
-        var body=new Grid{Margin=new Thickness(6,0,6,6)};body.ColumnDefinitions.Add(sideColumn);body.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetRow(body,1);root.Children.Add(body);
+        body.Margin=new Thickness(6,0,6,6);body.ColumnDefinitions.Add(sideColumn);body.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetRow(body,1);root.Children.Add(body);
         side.Background=Chrome;side.Width=246;side.HorizontalAlignment=HorizontalAlignment.Left;sideHost.Child=side;body.Children.Add(sideHost);Grid.SetColumn(content,1);body.Children.Add(content);content.ClipToBounds=true;content.Background=Page;
         // Clip the actual webpage and every overlay to the available content surface.
-        content.SizeChanged+=(_,_)=>{content.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),12,12);};
+        content.SizeChanged+=(_,_)=>UpdateContentClip();
         pageBackdrop.Background=Page;pageBackdrop.Children.Add(pageViews);pageBackdrop.Children.Add(newTab);pageBackdrop.Children.Add(error);
         content.Children.Add(pageBackdrop);
         shelfFrost=new FrostedBackdrop(pageBackdrop,shelf);toolbarFrost=new FrostedBackdrop(pageBackdrop,toolbar);
@@ -120,11 +125,14 @@ public sealed partial class MainWindow : Window
         loadTrace.SetBinding(FrameworkElement.WidthProperty,new System.Windows.Data.Binding(nameof(ActualWidth)){Source=toolbar});
         loadTrace.SetBinding(FrameworkElement.HeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)){Source=toolbar});
         loadTrace.SetBinding(FrameworkElement.MarginProperty,new System.Windows.Data.Binding(nameof(Margin)){Source=toolbar});
-        content.Children.Add(loadTrace);
+        content.Children.Add(loadTrace);fullscreenHint.Child=fullscreenHintText;content.Children.Add(fullscreenHint);
 
-        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false,Visibility=WindowPlacement.UsesNativeCorners?Visibility.Collapsed:Visibility.Visible};
+        frame.BorderBrush=B("#383b41");frame.BorderThickness=new Thickness(1);frame.CornerRadius=new CornerRadius(12);frame.IsHitTestVisible=false;frame.Visibility=WindowPlacement.UsesNativeCorners?Visibility.Collapsed:Visibility.Visible;
         Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,100);root.Children.Add(frame);
-        StateChanged+=(_,_)=>frame.Visibility=WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+        StateChanged+=(_,_)=>{
+            frame.Visibility=fullscreenTab!=null||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+            if(fullscreenTab!=null&&!changingFullscreen&&WindowState!=WindowState.Maximized)LeaveFullscreen(requestPageExit:true,restoreWindow:WindowState!=WindowState.Minimized);
+        };
         newTab.Background=Page;
         greetingIcon.Source=AshBrand.Icon;greetingIcon.Width=64;greetingIcon.Height=64;greetingIcon.Margin=new Thickness(0,0,0,25);greeting.Children.Add(greetingIcon);
         greetingTitle.Text=isPrivate?"Private window":"Where to next?";greetingTitle.FontSize=36;greetingTitle.FontWeight=FontWeights.Medium;greetingTitle.TextAlignment=TextAlignment.Center;greeting.Children.Add(greetingTitle);
@@ -160,7 +168,7 @@ public sealed partial class MainWindow : Window
             // our Core event handler runs. Cancel only that SDK-originated close;
             // keep user, OS, session shutdown and installer closes unchanged.
             if(PopupPolicy.IsEngineHostClose()){e.Cancel=true;return;}
-            closing=true;tabRenderTimer?.Stop();Save();
+            closing=true;fullscreenHintTimer?.Stop();tabRenderTimer?.Stop();Save();
         };Closed+=(_,_)=>{downloads.Changed-=DownloadsChanged;UnloadViews();if(isPrivate){downloads.Dispose();CleanupPrivate();}};
         downloads.Changed+=DownloadsChanged;RefreshDownloadBadge();
         BuildSidebar();SetSidebar(sidebarOpen);chromeReady=true;ApplyGlassTreatment();RenderShortcuts();RefreshChrome(true);
@@ -186,7 +194,7 @@ public sealed partial class MainWindow : Window
     }
     void OutsideSidebar(object sender,MouseButtonEventArgs e)
     {
-        if(lockedSpace||!sidebarOpen||e.OriginalSource is not DependencyObject source||IsInside(source,sideHost)||IsInside(source,sideToggle))return;
+        if(fullscreenTab!=null||lockedSpace||!sidebarOpen||e.OriginalSource is not DependencyObject source||IsInside(source,sideHost)||IsInside(source,sideToggle))return;
         // Let the original mouse-up/click reach the page or toolbar first; resizing before
         // dispatch could shift a link or button out from under the pointer.
         Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{
@@ -224,12 +232,78 @@ public sealed partial class MainWindow : Window
     }
     IntPtr WindowMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam,ref bool handled)
     {
-        if(message==WindowPlacement.GetMinMaxInfo && WindowPlacement.ApplyWorkArea(hwnd,lParam,MinWidth,MinHeight))handled=true;
+        if(message==WindowPlacement.GetMinMaxInfo && WindowPlacement.ApplyWorkArea(hwnd,lParam,MinWidth,MinHeight,fullscreenTab!=null))handled=true;
         return IntPtr.Zero;
     }
     static readonly ControlTemplate ButtonSkin=AshVisuals.ButtonTemplate(8), TileSkin=AshVisuals.ButtonTemplate(10);
     static Button IconButton(string name,string help,Action action,double width=32,double height=32){var b=new Button{Content=Glyph(name,Text,16),Width=width,Height=height,HorizontalContentAlignment=HorizontalAlignment.Center,Background=Brushes.Transparent,Foreground=Text,Template=ButtonSkin,ToolTip=help,Cursor=Cursors.Hand};AshVisuals.CenterTooltip(b,help);System.Windows.Automation.AutomationProperties.SetName(b,help);b.Click+=(_,_)=>action();return b;}
     static Button ActionButton(string title,Action action,Thickness? margin=null){var b=new Button{Content=title,Foreground=Text,Background=Hover,Height=34,HorizontalContentAlignment=HorizontalAlignment.Center,Template=ButtonSkin,Margin=margin??new Thickness(0),Padding=new Thickness(10,0,10,0),Cursor=Cursors.Hand};b.Click+=(_,_)=>action();return b;}
+    void UpdateContentClip()
+    {
+        var radius=fullscreenTab!=null?0:12;
+        content.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),radius,radius);
+    }
+    void SetFullscreenLayout(bool full)
+    {
+        titleBar.Visibility=sideHost.Visibility=toolbar.Visibility=full?Visibility.Collapsed:Visibility.Visible;
+        if(full)loadTrace.Reset();else{fullscreenHintTimer?.Stop();fullscreenHint.Visibility=Visibility.Collapsed;}
+        chromeRoot.RowDefinitions[0].Height=new GridLength(full?0:36);
+        body.Margin=full?new Thickness(0):new Thickness(6,0,6,6);
+        content.Background=full?Brushes.Black:Page;
+        frame.Visibility=full||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+        UpdateContentClip();
+    }
+    void EnterFullscreen(Guid id)
+    {
+        if(fullscreenTab!=null)return;
+        DismissMenu();Keyboard.ClearFocus();
+        beforeFullscreen=WindowState;beforeFullscreenChrome=WindowChrome.GetWindowChrome(this);
+        fullscreenTab=id;changingFullscreen=true;
+        try
+        {
+            // Recompute WM_GETMINMAXINFO even when already maximized. Full
+            // monitor bounds apply only while a selected web element owns fullscreen.
+            if(WindowState!=WindowState.Normal)WindowState=WindowState.Normal;
+            WindowChrome.SetWindowChrome(this,null);
+            SetFullscreenLayout(true);
+            WindowPlacement.ApplyAppearance(new WindowInteropHelper(this).Handle,state.Appearance.Theme=="Light",true);
+            WindowState=WindowState.Maximized;
+            RefreshChrome(false);
+            // A host-controlled, transient origin/escape cue distinguishes
+            // immersive content from the Ash window itself.
+            var origin=Uri.TryCreate(Core?.Source,UriKind.Absolute,out var address)?address.GetLeftPart(UriPartial.Authority):"";
+            fullscreenHintText.Text="Press Esc to exit fullscreen"+(origin.Length>0?"  •  "+origin:"");
+            fullscreenHint.Visibility=Visibility.Visible;
+            fullscreenHintTimer??=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
+            fullscreenHintTimer.Stop();
+            fullscreenHintTimer.Tick-=HideFullscreenHint;fullscreenHintTimer.Tick+=HideFullscreenHint;fullscreenHintTimer.Start();
+            ActiveView?.Focus();
+        }
+        finally{changingFullscreen=false;}
+    }
+    void HideFullscreenHint(object? sender,EventArgs e){fullscreenHintTimer?.Stop();fullscreenHint.Visibility=Visibility.Collapsed;}
+    void LeaveFullscreen(bool requestPageExit=false,bool restoreWindow=true)
+    {
+        if(fullscreenTab is not Guid owner)return;
+        fullscreenTab=null;changingFullscreen=true;
+        try
+        {
+            if(requestPageExit&&views.TryGetValue(owner,out var view)&&view.CoreWebView2 is CoreWebView2 core)
+            {
+                // Only request exiting the DOM fullscreen mode. No site data or
+                // host access is exposed. Native Esc also triggers the exit event.
+                try{_ = core.ExecuteScriptAsync("if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});");}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+            }
+            if(restoreWindow&&WindowState!=WindowState.Normal)WindowState=WindowState.Normal;
+            WindowChrome.SetWindowChrome(this,beforeFullscreenChrome);
+            beforeFullscreenChrome=null;
+            WindowPlacement.ApplyAppearance(new WindowInteropHelper(this).Handle,state.Appearance.Theme=="Light");
+            SetFullscreenLayout(false);
+            if(restoreWindow)WindowState=beforeFullscreen==WindowState.Maximized?WindowState.Maximized:WindowState.Normal;
+            if(!closing)RefreshChrome(false);
+        }
+        finally{changingFullscreen=false;}
+    }
     void ToggleMaximize()=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
     bool sidebarTabsDirty=true;
     void ReleaseClosedSidebarRows()
@@ -591,7 +665,7 @@ public sealed partial class MainWindow : Window
         // Keep the actual WebView instances, history, scroll, forms and media alive.
         // This Space still owns the current window. Its pages are hidden and cannot
         // receive interaction until PIN verification; switching/closing still disposes.
-        DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;DiscardPopupSpare();
+        LeaveFullscreen(requestPageExit:true);DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;DiscardPopupSpare();
         chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
         tabPreviews.Clear();HideTabPreview();ConcealLockedViews();RefreshDownloadBadge();
         BuildSidebar();RefreshChrome(true);RefreshMemoryTargets();Save();
@@ -626,7 +700,7 @@ public sealed partial class MainWindow : Window
     }
     void UnloadViews()
     {
-        tabRenderTimer?.Stop();ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;popupWarmQueued=false;pendingPopups.Clear();popupParents.Clear();navigationActivity.Clear();loadTrace.Reset();
+        if(!closing)LeaveFullscreen(requestPageExit:true);else fullscreenTab=null;tabRenderTimer?.Stop();ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;popupWarmQueued=false;pendingPopups.Clear();popupParents.Clear();navigationActivity.Clear();loadTrace.Reset();
         foreach(var view in views.Values.ToArray())DisposeView(view);
         views.Clear();favicons.Clear();secureNavigations.Clear();errors.Clear();RefreshDownloadBadge();
     }
@@ -641,8 +715,8 @@ public sealed partial class MainWindow : Window
         session.SchedulePrivateFolderCleanup(webDataDirectory);
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
-    void CloseTab(BrowserTab tab,Guid? preferredTab=null){if(lockedSpace||closing)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);popupParents.Remove(tab.Id);pendingPopups.Remove(tab.Id);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=(w.Tabs.FirstOrDefault(t=>t.Id==preferredTab)??w.Tabs[Math.Min(idx,w.Tabs.Count-1)]).Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
-    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||pendingPopups.Contains(tab.Id)||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)SetViewVisibility(pair.Key,pair.Value);RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);if(!closing&&!lockedSpace&&Work.ActiveTab==tab.Id&&views.TryGetValue(tab.Id,out var selected)&&selected.CoreWebView2 is CoreWebView2 ready)QueuePopupWarm(tab,ready);}
+    void CloseTab(BrowserTab tab,Guid? preferredTab=null){if(lockedSpace||closing)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;if(fullscreenTab==tab.Id)LeaveFullscreen(requestPageExit:true);w.Tabs.RemoveAt(idx);popupParents.Remove(tab.Id);pendingPopups.Remove(tab.Id);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=(w.Tabs.FirstOrDefault(t=>t.Id==preferredTab)??w.Tabs[Math.Min(idx,w.Tabs.Count-1)]).Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
+    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||pendingPopups.Contains(tab.Id)||!Work.Tabs.Contains(tab))return;if(fullscreenTab!=null&&fullscreenTab!=tab.Id)LeaveFullscreen(requestPageExit:true);DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)SetViewVisibility(pair.Key,pair.Value);RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);if(!closing&&!lockedSpace&&Work.ActiveTab==tab.Id&&views.TryGetValue(tab.Id,out var selected)&&selected.CoreWebView2 is CoreWebView2 ready)QueuePopupWarm(tab,ready);}
     async Task EnsureView(BrowserTab tab)
     {
         if(!Exists(tab))return;
@@ -681,10 +755,12 @@ public sealed partial class MainWindow : Window
             core.Profile.PreferredColorScheme=state.Appearance.Theme=="Light"?CoreWebView2PreferredColorScheme.Light:CoreWebView2PreferredColorScheme.Dark;
             core.Profile.IsPasswordAutosaveEnabled=!isPrivate&&state.PasswordSavingEnabled;
             if(isPrivate)core.Profile.IsGeneralAutofillEnabled=false;
-            var space=activeWorkspace;
+            var space=activeWorkspace;var committed=new NavigationDocument();
             bool Current()=>!pendingPopups.Contains(tab.Id)&&OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
             core.BasicAuthenticationRequested+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))e.Cancel=true;};
             core.DownloadStarting+=(_,e)=>{
+                if(Current()&&navigationActivity.Progress(tab.Id,false) is NavigationProgress pending)
+                    committed.Download(pending.Id,e.DownloadOperation.Uri);
                 if(!Current()||!IsActive||downloadConsentOpen||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing)){e.Cancel=true;return;}
                 // Get deferral before leaving the engine callback; never nest a
                 // WPF modal loop inside WebView2's event handler.
@@ -711,13 +787,56 @@ public sealed partial class MainWindow : Window
                     }
                 }));
             };
-            core.NavigationStarting+=(_,e)=>{if(!Current()||!PopupPolicy.CanNavigate(e.Uri,allowInitialBlank)){e.Cancel=true;return;}if(Address.IsWeb(e.Uri))allowInitialBlank=false;if(!navigationActivity.Start(tab.Id,e.NavigationId,e.IsRedirected))return;secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();};
-            core.ContentLoading+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Content)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
+            core.NavigationStarting+=(_,e)=>{if(!Current()||!PopupPolicy.CanNavigate(e.Uri,allowInitialBlank)){e.Cancel=true;return;}if(Address.IsWeb(e.Uri))allowInitialBlank=false;if(!navigationActivity.Start(tab.Id,e.NavigationId,e.IsRedirected))return;committed.Begin(e.NavigationId,e.Uri);if(fullscreenTab==tab.Id)LeaveFullscreen(requestPageExit:false);secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();};
+            core.ContentLoading+=(_,e)=>{
+                if(!Current()||!navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Content))return;
+                committed.Invalidate();
+                if(!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();
+            };
             core.DOMContentLoaded+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Document)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
-            core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(!lockedSpace&&Active.Id==tab.Id)RefreshAddress();QueueSave();}};
-            core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;var title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);if(tab.Title==title)return;tab.Title=title;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);if(!lockedSpace){QueueTabRender();if(Active.Id==tab.Id)RefreshTitle();}QueueSave();};
+            core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(e.IsNewDocument){committed.Invalidate();secureNavigations.Remove(tab.Id);}else if(!navigationActivity.IsLoading(tab.Id,false))committed.SameDocument(tab.Url,BrowsingHistory.Title(core.DocumentTitle,tab.Url));if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(!lockedSpace&&Active.Id==tab.Id)RefreshAddress();QueueSave();}};
+            core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;var title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);if(!navigationActivity.IsLoading(tab.Id,false))committed.SameDocument(core.Source,title);if(tab.Title==title)return;tab.Title=title;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);if(!lockedSpace){QueueTabRender();if(Active.Id==tab.Id)RefreshTitle();}QueueSave();};
             core.HistoryChanged+=(_,_)=>{if(Current()&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
-            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(!navigationActivity.Complete(tab.Id,e.NavigationId))return;if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();if(e.IsSuccess&&!lockedSpace){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id){if(sidebarOpen)_ = CaptureTabPreview(tab);QueuePopupWarm(tab,core);}}};
+            core.NavigationCompleted+=(_,e)=>{
+                if(!Current()||!navigationActivity.Complete(tab.Id,e.NavigationId))return;
+                if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);
+                var source=core.Source;
+                bool interrupted=e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted;
+                var retained=committed.TryRetain(source,!e.IsSuccess&&(interrupted||e.HttpStatusCode==0&&committed.IsAttachment(e.NavigationId)),out var oldTitle,out var oldHttps);
+                if(Address.IsWeb(source))tab.Url=source;
+                if(e.IsSuccess)
+                {
+                    bool https=Uri.TryCreate(source,UriKind.Absolute,out var uri)&&uri.Scheme=="https";
+                    if(https)secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);
+                    tab.Title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);errors.Remove(tab.Id);
+                    committed.Commit(source,tab.Title,https);
+                    BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);
+                }
+                else if(retained)
+                {
+                    tab.Title=oldTitle!;if(oldHttps)secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);
+                }
+                else
+                {
+                    committed.Invalidate();secureNavigations.Remove(tab.Id);
+                    if(interrupted&&PopupPolicy.IsBlank(source)){tab.Url="";tab.Title="New tab";}
+                    else tab.Title="Page unavailable";
+                }
+                if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();
+                if((e.IsSuccess||retained)&&!lockedSpace)
+                {
+                    _ = CaptureFavicon(tab,core,view,epoch);
+                    if(Active.Id==tab.Id){if(sidebarOpen&&fullscreenTab==null)_ = CaptureTabPreview(tab);QueuePopupWarm(tab,core);}
+                }
+            };
+            core.ContainsFullScreenElementChanged+=(_,_)=>{
+                // Never resize or expose the shell for a hidden, stale or locked
+                // controller; the selected live controller alone owns the mode.
+                if(!Current())return;
+                if(!core.ContainsFullScreenElement){if(fullscreenTab==tab.Id)LeaveFullscreen();return;}
+                if(FullscreenPolicy.CanEnter(true,Work.ActiveTab==tab.Id,lockedSpace,closing,IsActive,errors.ContainsKey(tab.Id)))
+                    EnterFullscreen(tab.Id);
+            };
             core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
             core.NewWindowRequested+=(_,e)=>RequestPopup(tab,core,e,Current);
             // MainWindow.Closing cancels the SDK's synchronous host close.
@@ -733,7 +852,7 @@ public sealed partial class MainWindow : Window
             MonitorMemoryActivity(core,Current);
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
-            core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
+            core.ServerCertificateErrorDetected+=(_,e)=>{committed.Invalidate();secureNavigations.Remove(tab.Id);e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;};
             core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
             core.ProcessFailed+=(_,failure)=>{
                 // A sandboxed subframe or helper failure does not invalidate the whole tab.
@@ -747,7 +866,7 @@ public sealed partial class MainWindow : Window
                 if(!Current())return;
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(!Current())return;
-                    navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);tabPreviews.Remove(tab.Id);
+                    if(fullscreenTab==tab.Id)LeaveFullscreen();committed.Invalidate();navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);tabPreviews.Remove(tab.Id);
                     errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
                     if(kind==CoreWebView2ProcessFailedKind.BrowserProcessExited){DiscardPopupSpare();environmentTask=null;environment=null;}
                     if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
@@ -874,7 +993,7 @@ public sealed partial class MainWindow : Window
             string source=core.Source,theme=siteIcons.Theme;
             if(!Address.IsWeb(source))return;
             using var stream=await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
-            if(!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
+            if(!Current()||core.Source!=source||tab.Url!=source||siteIcons.Theme!=theme)return;
             var icon=stream!=null?siteIcons.Remember(source,stream,theme):null;
             if(icon!=null)
             {
@@ -886,7 +1005,7 @@ public sealed partial class MainWindow : Window
             if(!isPrivate&&(icon==null||SiteIcons.NeedsSharper(icon)))
             {
                 var sharper=await siteIcons.Fetch(source);
-                if(sharper==null||!Current()||core.Source!=source||siteIcons.Theme!=theme)return;
+                if(sharper==null||!Current()||core.Source!=source||tab.Url!=source||siteIcons.Theme!=theme)return;
                 favicons[tab.Id]=sharper;
                 if(Active.Id==tab.Id)RefreshTitle();
             }
@@ -949,7 +1068,7 @@ public sealed partial class MainWindow : Window
         titleIcon.Content=source==null?null:FaviconPresentation.Create(source,14,siteIcons.NeedsContrastPlate(source)?siteIcons.ContrastPlate:null);
         titleIcon.Visibility=source==null?Visibility.Collapsed:Visibility.Visible;
     }
-    void RefreshNavigation(){loadTrace.SetProgress(Work.ActiveTab,lockedSpace,navigationActivity.Progress(Work.ActiveTab,lockedSpace),BrowserPalette.Color("#b0a0ff",state.Appearance));if(lockedSpace){back.IsEnabled=forward.IsEnabled=reload.IsEnabled=star.IsEnabled=false;return;}back.IsEnabled=Core?.CanGoBack==true;forward.IsEnabled=Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=!isPrivate&&Address.IsWeb(Active.Url);star.Background=ShortcutTree.Sites(state.Bookmarks).Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
+    void RefreshNavigation(){loadTrace.SetProgress(Work.ActiveTab,lockedSpace,fullscreenTab!=null?null:navigationActivity.Progress(Work.ActiveTab,lockedSpace),BrowserPalette.Color("#b0a0ff",state.Appearance));if(lockedSpace){back.IsEnabled=forward.IsEnabled=reload.IsEnabled=star.IsEnabled=false;return;}back.IsEnabled=Core?.CanGoBack==true;forward.IsEnabled=Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=!isPrivate&&Address.IsWeb(Active.Url);star.Background=ShortcutTree.Sites(state.Bookmarks).Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
     void RefreshChrome(bool force)
     {
         if(lockedSpace)
@@ -960,9 +1079,9 @@ public sealed partial class MainWindow : Window
             lockOverlay.ShowSpace(Work.Name,state.Appearance);return;
         }
         chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;lockOverlay.HideWall();
-        shelfFrost.SetEnabled(state.Appearance.GlassEnabled);toolbarFrost.SetEnabled(state.Appearance.GlassEnabled);
+        shelfFrost.SetEnabled(state.Appearance.GlassEnabled&&fullscreenTab==null);toolbarFrost.SetEnabled(state.Appearance.GlassEnabled&&fullscreenTab==null);
         bool blank=string.IsNullOrEmpty(Active.Url);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;
-        newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank&&!isPrivate?Visibility.Visible:Visibility.Collapsed;
+        newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank&&!isPrivate&&fullscreenTab==null?Visibility.Visible:Visibility.Collapsed;
         if(enteringBlank){RenderShortcuts();AshVisuals.Appear(newTab,0);AshVisuals.Appear(shelf,6);}
         error.Visibility=errors.TryGetValue(Active.Id,out var message)?Visibility.Visible:Visibility.Collapsed;errorText.Text=message??"";
         RefreshAddress(force);RefreshTitle();RefreshNavigation();RenderTabs();
@@ -1070,7 +1189,7 @@ public sealed partial class MainWindow : Window
     void ApplyGlassTreatment()
     {
         bool glass=state.Appearance.GlassEnabled;
-        shelfFrost.SetEnabled(glass&&!lockedSpace);toolbarFrost.SetEnabled(glass&&!lockedSpace);
+        shelfFrost.SetEnabled(glass&&!lockedSpace&&fullscreenTab==null);toolbarFrost.SetEnabled(glass&&!lockedSpace&&fullscreenTab==null);
         AshVisuals.ApplyGlassSurface(toolbar,state.Appearance,false);
         AshVisuals.ApplyGlassSurface(shelf,state.Appearance,true);
         toolbar.BorderThickness=glass?new Thickness(1):new Thickness(0);
@@ -1081,7 +1200,7 @@ public sealed partial class MainWindow : Window
     {
         if(closing)return;
         if(isPrivate)state.Appearance=session.State.Appearance.Copy();
-        var hwnd=new WindowInteropHelper(this).Handle;if(hwnd!=IntPtr.Zero)WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");
+        var hwnd=new WindowInteropHelper(this).Handle;if(hwnd!=IntPtr.Zero)WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light",fullscreenTab!=null);
         bool schemeChanged=siteIcons.Theme!=state.Appearance.Theme;
         siteIcons.SetTheme(state.Appearance.Theme);
         if(schemeChanged)
@@ -1311,6 +1430,12 @@ public sealed partial class MainWindow : Window
     {
         var k=e.Key==Key.System?e.SystemKey:e.Key;var ctrl=Keyboard.Modifiers.HasFlag(ModifierKeys.Control);var alt=Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);var shift=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if(lockedSpace)return;
+        if(fullscreenTab!=null)
+        {
+            if(k==Key.Escape){LeaveFullscreen(requestPageExit:true);e.Handled=true;return;}
+            if(ctrl&&(k is Key.L or Key.B or Key.J or Key.H or Key.T or Key.Tab or Key.W or Key.N))
+                LeaveFullscreen(requestPageExit:true);
+        }
         if(ctrl&&k==Key.N)session.NewWindow(shift);
         else if(ctrl&&k==Key.B)SetSidebar(!sidebarOpen);
         else if(ctrl&&k==Key.J)ShowDownloads(download);
