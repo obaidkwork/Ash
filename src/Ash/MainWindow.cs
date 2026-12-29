@@ -963,7 +963,7 @@ public sealed partial class MainWindow : Window
         if(!force&&lastDockLayout==layout)return;
         if(openMenuAnchor!=null&&IsInside(openMenuAnchor,shortcuts))DismissMenu();lastDockLayout=layout;shelf.Width=layout.Width;shortcuts.Children.Clear();
         foreach(var s in state.Shortcuts.Take(layout.VisibleCount))shortcuts.Children.Add(ShortcutTile(s));
-        var add=IconButton("plus","Add shortcut or folder",()=>{},46,42);add.Template=TileSkin;add.Background=B("#373a42");add.Content=Glyph("plus",B("#daddf0"),22);add.Click+=(_,_)=>OpenMenu(Menu(new("Add website",()=>AddShortcut(null)),new("Create shortcut folder",()=>{var name=Prompt("Shortcut folder","Folder name");if(string.IsNullOrWhiteSpace(name))return;state.Shortcuts.Add(new(){Title=name.Trim(),Children=[]});RenderShortcuts();QueueSave();}),new("Manage shortcuts",()=>NextMenu(()=>ManageCollection(false)))),add);shortcutDrag.Bind(add,state.Shortcuts,null,true,OnShortcutsChanged,false);shortcuts.Children.Add(add);
+        var add=IconButton("plus","Add shortcut or folder",()=>{},46,42);add.Template=TileSkin;add.Background=B("#373a42");add.Content=Glyph("plus",B("#daddf0"),22);add.Click+=(_,_)=>OpenMenu(Menu(new("Add website",()=>NextMenu(()=>AddShortcut(null))),new("Create shortcut folder",()=>NextMenu(()=>{DismissMenu();var name=Prompt("Shortcut folder","Folder name");if(string.IsNullOrWhiteSpace(name))return;state.Shortcuts.Add(new(){Title=name.Trim(),Children=[]});RenderShortcuts();QueueSave();})),new("Manage shortcuts",()=>NextMenu(()=>ManageCollection(false)))),add);shortcutDrag.Bind(add,state.Shortcuts,null,true,OnShortcutsChanged,false);shortcuts.Children.Add(add);
         if(layout.Overflow)
         {
             var more=IconButton("menu","More shortcuts",()=>{},46,42);more.Template=TileSkin;more.Background=Hover;more.Content=Glyph("menu",Text,23);
@@ -1007,7 +1007,7 @@ public sealed partial class MainWindow : Window
         if(folder.Children!.Count==0)menu.Items.Add(new MenuItem{Header="No saved sites in this folder",IsEnabled=false});
         menu.Items.Add(AshVisuals.Divider());
         bool bookmarks=ReferenceEquals(root,state.Bookmarks);
-        if(!bookmarks)menu.Items.Add(Item("Add site",()=>AddShortcut(folder)));
+        if(!bookmarks)menu.Items.Add(Item("Add site",()=>NextMenu(()=>AddShortcut(folder))));
         menu.Items.Add(Item(bookmarks?"Manage bookmarks":"Manage shortcuts",()=>NextMenu(()=>ManageCollection(bookmarks)),null,"folder"));
         OpenMenu(menu,anchor);
     }
@@ -1061,7 +1061,14 @@ public sealed partial class MainWindow : Window
         };
         holder.Unloaded+=(_,_)=>siteIcons.Changed-=Updated;Refresh();return holder;
     }
-    void AddShortcut(Shortcut? folder){var name=Prompt("Add shortcut","Name");if(string.IsNullOrWhiteSpace(name))return;var url=Prompt("Add shortcut","Web address","https://");if(url==null)return;if(!Address.IsWeb(url)){MessageBox.Show(this,"Enter a complete HTTP or HTTPS address.","Ash");return;}(folder?.Children??state.Shortcuts).Add(new(){Title=name.Trim(),Url=new Uri(url).AbsoluteUri});RenderShortcuts();QueueSave();}
+    void AddShortcut(Shortcut? folder)
+    {
+        DismissMenu();
+        if(lockedSpace||closing||isPrivate)return;
+        var dialog=new ShortcutInputWindow(this,"Add shortcut");
+        if(dialog.ShowDialog()!=true||dialog.Result is not Shortcut shortcut)return;
+        (folder?.Children??state.Shortcuts).Add(shortcut);RenderShortcuts();QueueSave();
+    }
     string? Prompt(string title,string label,string initial="")
     {
         var dialog=new TextPromptWindow(this,title,label,initial);

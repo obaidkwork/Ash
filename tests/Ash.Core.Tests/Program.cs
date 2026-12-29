@@ -8,6 +8,19 @@ void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);C
 UninstallWorkerTests.Run(Check);
 BackgroundMemoryBudgetTests.Run(Check);
 StabilityChecks.Run(Check);
+Check(ShortcutInput.Create("  Example  "," example.org ") is {Title:"Example",Url:"https://example.org/"},"shortcut accepts and trims a bare domain");
+Check(ShortcutInput.Create("Docs","https://example.org/a?q=two#top")?.Url=="https://example.org/a?q=two#top","shortcut preserves complete HTTPS URL");
+Check(ShortcutInput.Create("Local","http://localhost:8080/")?.Url=="http://localhost:8080/","shortcut allows explicit HTTP local address");
+Check(ShortcutInput.Create("Local","localhost:8080/")?.Url=="https://localhost:8080/","shortcut accepts bare localhost and port");
+Check(ShortcutInput.Create("Local","192.0.2.1")?.Url=="https://192.0.2.1/","shortcut accepts a bare IP");
+Check(ShortcutInput.Create("  ","example.org")==null,"shortcut rejects empty name");
+Check(ShortcutInput.Create("Bad","https://")==null,"shortcut rejects incomplete address");
+Check(ShortcutInput.Create("Bad","")==null,"shortcut rejects empty URL");
+Check(ShortcutInput.Create("Bad","my search terms")==null,"shortcut never turns invalid address into search");
+Check(ShortcutInput.Create("Bad","file:///C:/local.txt")==null&&ShortcutInput.Create("Bad","javascript:alert(1)")==null&&ShortcutInput.Create("Bad","data:text/html,hi")==null,"shortcut blocks non-web schemes");
+Check(ShortcutInput.Create("Bad","https://user:pass@example.org")==null&&ShortcutInput.Create("Bad","user@example.org")==null,"shortcut rejects credentials");
+Check(ShortcutInput.Create("Bad","https://example.org/\nhi")==null&&ShortcutInput.Create("Bad\nName","https://example.org")==null,"shortcut rejects control characters");
+Check(ShortcutInput.Create("Bad","//example.org")==null&&ShortcutInput.Create("Bad","/example.org")==null,"shortcut rejects relative URL");
 Check(Address.Interpret("example.org")=="https://example.org/","bare domain");
 Check(Address.Interpret("https://example.org/a?q=abc")=="https://example.org/a?q=abc","HTTPS URL");
 Check(Address.Interpret("http://localhost:8000/")=="http://localhost:8000/","local web URL");
@@ -331,7 +344,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,15),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,16),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

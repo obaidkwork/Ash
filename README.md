@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.16
+# Ash — developer preview 0.1.17
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -39,6 +39,13 @@ The original approved concept images are retained in [design/](design/).
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.17
+
+- Add shortcut and Add website now use one themed dialog with separate Name and Web address fields; comfortable input padding, visible caret/selection and keyboard focus.
+- Dock and folder menu actions open the dialog after closing the menu, avoiding competing focus. Both Shortcut and Bookmark managers use the same form.
+- Pasting an entire URL or entering a bare domain works. Validation stays in the dialog, preserves both fields and never creates a shortcut to a search or non-web scheme.
+- 272 automated checks and Windows x64 cross-build; native Windows textbox/DPI validation remains pending.
 
 ## What’s new in 0.1.16
 

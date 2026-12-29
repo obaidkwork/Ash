@@ -33,10 +33,9 @@ internal sealed class ShortcutManagerWindow : AshDialog
     }
     void AddSite(Shortcut? folder)
     {
-        var title=Ask("Add website","Name");if(title==null)return;
-        var url=Ask("Add website","Web address","https://");if(url==null)return;
-        if(!Address.IsWeb(url)){MessageBox.Show(this,"Enter a complete HTTP or HTTPS address.","Ash");return;}
-        (folder?.Children??items).Add(new(){Title=title,Url=new Uri(url).AbsoluteUri});Changed();
+        var dialog=new ShortcutInputWindow(this,"Add website");
+        if(dialog.ShowDialog()!=true||dialog.Result is not Shortcut shortcut)return;
+        (folder?.Children??items).Add(shortcut);Changed();
     }
     void AddFolder()
     {
