@@ -33,7 +33,24 @@ Obaid-VM, Windows x64 build 26300.10251, WebView2 159.0.4402.78, DPI 96. In-app 
 | Regular tab and window close | Pass: navigating directly to /popup.html in an ordinary tab and invoking window.close left Ash and the tab open. Explicit tab close and titlebar X worked; normal session was saved as valid JSON. |
 | Private popup | Pass: separate private window, 1→2→1 tabs, opener present and message received, normal window remained unchanged. User-close private window; zero private folder entries afterwards and the unique private test URL marker was not present in normal session.json. |
 
-Loopback served five successful popup target GETs; no renderer-stop screen or extra unexpected tab observed. The original GitHub, YouTube and empty tabs were restored and the local server stopped. One hidden about:blank accessibility pane was visible alongside the active test page, with no corresponding spare in tab counts. Cold-target fallback and rapid request races, lock/switch races and resource overhead have not been independently instrumented; real-world sign-in/media and default-link dispatch remain outstanding. The previously reproduced core popup blocker is resolved on this specific environment, not a production security or compatibility certification.
+Loopback served five successful popup target GETs; no renderer-stop screen or extra unexpected tab observed. The original GitHub, YouTube and empty tabs were restored and the local server stopped. One hidden about:blank accessibility pane was visible alongside the active test page, with no corresponding spare in tab counts. Cold-target fallback and rapid request races, lock/switch races and resource overhead have not been independently instrumented; real-world sign-in and full compatibility remain outstanding; core default-link dispatch and initial public website testing are recorded below. The previously reproduced core popup blocker is resolved on this specific environment, not a production security or compatibility certification.
+
+### Native default-browser and public website checks — 2026-12-30
+
+Obaid-VM, installed v0.1.26, same Windows/WebView2 environment above. Windows Settings initially assigned HTTP and HTTPS to Edge. With owner approval, selected Ash using the official default-app controls only; no direct registry changes.
+
+| Case | Observed result |
+| --- | --- |
+| External HTTP, Ash closed | Pass: shell-opened a loopback URL in a normal Ash window; query/fragment and the original three QA Studio tabs were retained. |
+| External HTTPS, Ash minimized | Pass: same normal window activated; loaded the public page with the query/fragment retained. |
+| External HTTP, private-only | Pass: opened a new normal window/Space, not the private window; URL query/fragment retained. |
+| Restore previous default | Pass: Windows Settings showed Microsoft Edge for HTTP and HTTPS again. The prior .webp association remained unchanged. |
+| Google Search and Wikipedia | Pass: search results, article link, Back/Forward, and scrolling. |
+| GitHub public release and download | Partial: release and asset list loaded, download consent appeared, file completed (99-byte SHA256SUMS.txt, independent SHA-256 matched published asset). After the download, the original release page and URL remained visible but Ash's title became "Page unavailable" and the secure connection indicator was no longer shown. Fix download/cancelled navigation state and retest. |
+| Gmail | Public sign-in page loaded after redirect; no credentials entered. Authentication itself remains unverified. |
+| YouTube | Public silent video played, progressed, paused, and entered/exited the player fullscreen via Escape. Partial: Ash's titlebar and floating bar remained visible during fullscreen; immersive fullscreen needs remediation. |
+
+Original QA Studio tabs restored; temporary test Space left empty, both test windows closed and local fixture server stopped. Locked-Space external dispatch, invalid URLs in native shell, uninstall registration cleanup, real sign-in, protected streaming and broader compatibility remain pending. Do not promote a public beta based solely on these checks.
 
 ## Previous published preview — v0.1.25 popup lifecycle remediation (native retest failed)
 
@@ -110,7 +127,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 - Enable Performance → Sleep inactive tabs; type fictional form text and scroll in a quiet background tab. Wait five minutes, select it, verify form and scroll retained without reload. Test pinned, audio, navigation, download, lock and private exclusions, rapid selection and toggle off.
 - Live updater: select Check for updates, download, hash verified, explicitly install; test cancellation, checksum rejection with fixture, locked files, and unchanged user profile.
 
-## Website and extension compatibility — pending
+## Website and extension compatibility — partial native verification
 
 | Site or fixture | Native cases |
 | --- | --- |
@@ -133,7 +150,7 @@ From the repository, serve `tests/fixtures/compat/site` with `python -m http.ser
 
 Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. Version 0.1.20 implemented a consent gate, bounded private cleanup retry and neutral connection icon; native validation of these changes remains pending. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned. The Obaid K. publisher name in Installed Apps and executable metadata does not establish a verified code-signing identity.
 
-## Windows default-browser integration — implementation completed; native validation pending
+## Windows default-browser integration — core native dispatch passed; edge cases pending
 
 - Install with approval and verify Ash Browser appears under Windows Settings → Apps → Default apps. Use Ash's menu to open that page; confirm Ash does not set defaults silently.
 - Choose Ash only in Windows Settings in the test VM. Open an HTTP and HTTPS link externally while closed and running (including minimized, private-only and locked-Space scenarios). A normal unlocked window must open the link without revealing a locked Space or writing to private history.
