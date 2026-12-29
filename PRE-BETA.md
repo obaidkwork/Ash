@@ -14,9 +14,11 @@ The project owner approved implementing Studio onboarding before native Windows 
 
 ## Current published preview
 
-- [v0.1.21](https://github.com/obaidkwork/Ash/releases/tag/v0.1.21) (3d6be30): Studio onboarding, 336 automated checks and a verified Windows x64 setup payload. The published installer SHA-256 is `71793487430696766df6daf05bd86a2124078339eb423b182ef9a877cace3922`. Native Windows status: **pending**.
+- [v0.1.22](https://github.com/obaidkwork/Ash/releases/tag/v0.1.22) (cd81f0f): Studio polish, branded splash, window frame, foreground launch and optional profile cleanup. 347 automated checks passed and the Windows x64 setup payload and published installer SHA-256 `2cceaf8f5da8f8a22411bfd90e76d05c58085103b4b64f834478593a62865362` were verified. Native Windows status: **pending**.
 
 ## Previous published baseline
+
+- [v0.1.21](https://github.com/obaidkwork/Ash/releases/tag/v0.1.21) (3d6be30): Studio onboarding, 336 automated checks and verified Windows x64 setup.
 
 - [v0.1.20](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) (9b549ce) is the published unsigned test preview. 320 cross-platform checks passed and the Windows x64 setup payload and published SHA-256 were verified. Native Windows status: **pending**.
 - v0.1.19 is the prior version for upgrade tests. Default-browser registration, URL handoff, WPF/WebView2 execution and native compatibility still require Windows tests; source builds and pure tests are not substitutes.
