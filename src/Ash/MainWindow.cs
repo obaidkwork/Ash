@@ -141,7 +141,8 @@ public sealed partial class MainWindow : Window
         downloads.Changed+=DownloadsChanged;RefreshDownloadBadge();
         BuildSidebar();SetSidebar(sidebarOpen);chromeReady=true;ApplyGlassTreatment();RenderShortcuts();RefreshChrome(true);
         Loaded+=async(_,_)=>{
-            if(!isPrivate&&!initialLoad&&store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");
+            if(!isPrivate&&!initialLoad&&store.RecoveredFromInterruptedSave)MessageBox.Show(this,"Ash recovered a completed session snapshot after an interrupted save.","Ash");
+            else if(!isPrivate&&!initialLoad&&store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");
             else if(!isPrivate&&!initialLoad&&store.LoadFailed)MessageBox.Show(this,"Your session file couldn't be read. Ash will preserve it before saving a new session.","Ash");
             initialLoad=true; RefreshChrome(true);
             if(lockedSpace)lockOverlay.FocusPin();
@@ -458,7 +459,7 @@ public sealed partial class MainWindow : Window
     void MoveTab(BrowserTab tab,bool pinned,Guid? groupId,BrowserTab? target=null,bool after=false)
     {
         if(lockedSpace||!TabOrganization.Move(Work,tab,pinned,groupId,target,after))return;
-        RenderTabs();QueueSave();
+        RefreshMemoryTargets();RenderTabs();QueueSave();
     }
     static Border AppearanceBadge(string icon,string color,double size,double glyphSize)
     {
@@ -569,7 +570,7 @@ public sealed partial class MainWindow : Window
         DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;
         chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
         tabPreviews.Clear();HideTabPreview();ConcealLockedViews();RefreshDownloadBadge();
-        BuildSidebar();RefreshChrome(true);Save();
+        BuildSidebar();RefreshChrome(true);RefreshMemoryTargets();Save();
     }
     void ConcealLockedViews()
     {
@@ -591,6 +592,7 @@ public sealed partial class MainWindow : Window
     void SetViewVisibility(Guid id,WebView2CompositionControl view)
     {
         bool interactive=SpaceLaunch.CanInteract(Work.ActiveTab,id,lockedSpace,closing);
+        if(interactive&&view.CoreWebView2 is CoreWebView2 waking) WakeTab(id,waking);
         view.Visibility=interactive?Visibility.Visible:Visibility.Collapsed;
         if(view.CoreWebView2 is CoreWebView2 core)
             try{
@@ -647,7 +649,7 @@ public sealed partial class MainWindow : Window
             var space=activeWorkspace;
             bool Current()=>OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
             core.BasicAuthenticationRequested+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))e.Cancel=true;};
-            core.DownloadStarting+=(_,e)=>{if(!Current()||lockedSpace){e.Cancel=true;return;}e.Handled=true;downloads.Track(space,e.DownloadOperation);};
+            core.DownloadStarting+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing)){e.Cancel=true;return;}e.Handled=true;downloads.Track(space,e.DownloadOperation);};
             core.NavigationStarting+=(_,e)=>{if(!Current()||!Address.IsWeb(e.Uri)){e.Cancel=true;return;}if(!navigationActivity.Start(tab.Id,e.NavigationId,e.IsRedirected))return;secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();};
             core.ContentLoading+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Content)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
             core.DOMContentLoaded+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Document)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
@@ -662,12 +664,18 @@ public sealed partial class MainWindow : Window
             MonitorMemoryActivity(core,Current);
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
+            core.ServerCertificateErrorDetected+=(_,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
             core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
-            core.ProcessFailed+=(_,_)=>{
+            core.ProcessFailed+=(_,failure)=>{
+                // A sandboxed subframe or helper failure does not invalidate the whole tab.
+                var kind=failure.ProcessFailedKind;
+                if(kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive))return;
                 if(!Current())return;
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(!Current())return;
-                    navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
+                    navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);tabPreviews.Remove(tab.Id);
+                    errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
+                    if(kind==CoreWebView2ProcessFailedKind.BrowserProcessExited){environmentTask=null;environment=null;}
                     if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
                 }));
             };
@@ -807,10 +815,20 @@ public sealed partial class MainWindow : Window
         m.Items.Add(Item("Downloads",()=>NextMenu(()=>ShowDownloads(download)),"Ctrl+J","download"));
         m.Items.Add(AshVisuals.Divider());
         m.Items.Add(Item("Change appearance",()=>NextMenu(ShowAppearance),null,"palette"));
+        if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Performance",()=>NextMenu(ShowPerformance),null,"play"));
         m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates),null,"reload"));
         m.Items.Add(Item("About Ash Browser",()=>NextMenu(()=>new AboutWindow(this).ShowDialog()),"v"+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"info"));
         OpenMenu(m,anchor);
     }
+    void ShowPerformance()
+    {
+        if(isPrivate||lockedSpace)return;
+        DismissMenu();
+        var dialog=new PerformanceWindow(this,state.SleepInactiveTabs);
+        if(dialog.ShowDialog()!=true)return;
+        state.SleepInactiveTabs=dialog.SleepInactiveTabs;Save();session.RefreshPerformance();
+    }
+    internal void RefreshPerformanceFromSession()=>RefreshMemoryTargets();
     void ShowHistory()
     {
         if(isPrivate||lockedSpace)return;
@@ -825,7 +843,11 @@ public sealed partial class MainWindow : Window
         var profile=Core?.Profile;
         if(profile==null){MessageBox.Show(this,"The browser engine is not ready. Try opening a page first.","Password saver");return;}
         var dialog=new PasswordWindow(this,profile,state.PasswordSavingEnabled);
-        if(dialog.ShowDialog()==true){state.PasswordSavingEnabled=dialog.SavingEnabled;profile.IsPasswordAutosaveEnabled=dialog.SavingEnabled;Save();}
+        if(dialog.ShowDialog()==true)
+        {
+            try{profile.IsPasswordAutosaveEnabled=dialog.SavingEnabled;state.PasswordSavingEnabled=dialog.SavingEnabled;Save();}
+            catch(Exception ex){MessageBox.Show(this,"The browser engine could not change password saving. Your previous preference has been retained.\n"+ex.Message,"Ash");}
+        }
     }
     void ShowUpdates()
     {

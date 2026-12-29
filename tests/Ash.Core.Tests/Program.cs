@@ -155,6 +155,29 @@ try{
  Check(durable.Load().Workspaces.Count==1&&durable.LoadFailed&&!durable.RecoveredFromBackup,"both unreadable sessions handled");
  durable.Save(recovered);
  Check(File.ReadAllText(durable.BackupPath)=="broken","unreadable backup preserved during recovery");
+ // An interrupted flushed snapshot can be recovered if the primary is unavailable.
+ var crashDir=Path.Combine(dir,"crash-journal");Directory.CreateDirectory(crashDir);
+ var crash=new StateStore(crashDir);var prior=crash.Load();prior.Workspaces[0].Name="Before crash";crash.Save(prior);
+ prior.Workspaces[0].Name="Last committed";crash.Save(prior);
+ var older=Path.Combine(crashDir,"session.json.tmp-"+Guid.NewGuid().ToString("N"));
+ var freshTemp=Path.Combine(crashDir,"session.json.tmp-"+Guid.NewGuid().ToString("N"));
+ var broken=Path.Combine(crashDir,"session.json.tmp-"+Guid.NewGuid().ToString("N"));
+ var ignored=Path.Combine(crashDir,"session.json.tmp-not-ash");
+ prior.Workspaces[0].Name="Old orphan";File.WriteAllText(older,JsonSerializer.Serialize(prior));File.SetLastWriteTimeUtc(older,DateTime.UtcNow.AddDays(-3));
+ prior.Workspaces[0].Name="Flushed snapshot";prior.SleepInactiveTabs=true;File.WriteAllText(freshTemp,JsonSerializer.Serialize(prior));File.SetLastWriteTimeUtc(freshTemp,DateTime.UtcNow.AddSeconds(1));
+ File.WriteAllText(broken,"{truncated");File.SetLastWriteTimeUtc(broken,DateTime.UtcNow.AddSeconds(2));
+ File.WriteAllText(ignored,JsonSerializer.Serialize(prior));File.SetLastWriteTimeUtc(ignored,DateTime.UtcNow.AddSeconds(3));
+ Check(crash.Load().Workspaces[0].Name=="Last committed"&&!crash.RecoveredFromInterruptedSave,"valid primary always wins over unfinished save");
+ File.WriteAllText(crash.PathName,"{broken");
+ var afterCrash=crash.Load();
+ Check(afterCrash.Workspaces[0].Name=="Flushed snapshot"&&afterCrash.SleepInactiveTabs&&crash.RecoveredFromInterruptedSave,"recover freshTemp complete Ash snapshot and sleeping preference");
+ Check(File.Exists(freshTemp)&&File.ReadAllText(crash.PathName)=="{broken","preserve orphan and damaged primary until successful save");
+ var crashBackup=File.ReadAllText(crash.BackupPath);crash.Save(afterCrash);
+ Check(!File.Exists(freshTemp)&&File.Exists(broken)&&File.Exists(ignored)&&File.Exists(older),"retire only recovered snapshot after durable commit");
+ Check(File.ReadAllText(crash.BackupPath)==crashBackup&&crash.Load().SleepInactiveTabs,"recovery keeps backup and persisted performance preference");
+ File.Delete(crash.PathName);
+ Check(crash.Load().Workspaces[0].Name=="Before crash"&&crash.RecoveredFromBackup,"stale orphan and truncated temp do not supersede valid backup");
+ Check(!new BrowserState().SleepInactiveTabs,"existing and fresh profiles default to live tabs");
  // Repair malformed values without discarding other valid tabs and shortcuts.
  var dupe=Guid.NewGuid();var groupId=Guid.NewGuid();var malformed=new BrowserState {
    Workspaces=[null!,new(){Id=Guid.Empty,Name=null!,Tabs=[null!,new(){Id=dupe,Url="https://example.org/",Title=null!,GroupId=groupId},new(){Id=dupe,Url="https://example.com/",Title="Valid"}],Groups=[null!,new(){Id=groupId,Name=null!},new(){Id=groupId,Name="Other"}]},new(){Id=Guid.Empty,Tabs=[new(){Id=dupe,Url="https://example.net/"}]}],
@@ -361,7 +384,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,17),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,18),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

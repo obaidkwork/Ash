@@ -136,3 +136,12 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Reopen a Space containing inactive pinned tabs: icons should refresh when the sidebar is open without loading their sites. A 16px-only fallback should remain centered and not be magnified.
 - Test Dark and Light themed assets, ordinary tab row icon, icon-only pin, wide/tall pin, and restart offline. Ordinary tab artwork and unrelated dynamic favicon updates should remain independent.
 - In a private window or locked Space, no anonymous pinned favicon discovery; existing locked contents remain concealed.
+
+## Reliability and security (0.1.19)
+
+- Performance → Sleep inactive tabs: default Off. Enable it, keep three normal tabs active/idle/pinned, wait five minutes; only eligible hidden tabs may suspend. Select a sleeping tab; check retained form text, scroll and history without a navigation. Quickly switch near deadline, pin sleeping tab, disable setting, move across Spaces, lock/unlock without reload. Audio, current download, navigation and private windows are excluded. Confirm unsupported runtime keeps live tabs.
+- In a disposable VM/profile, interrupt a save after its temporary snapshot is complete; restore missing/corrupt primary using recovery. Preserve backup and damaged original; complete primary always wins. Test missing, truncated, old and unrelated temporary files.
+- Controlled local HTTPS fixture: invalid certificate blocked, permissions denied, hidden/locked tab cannot start a download, foreground transfer continues after selection changes. Password autosave disabled in private; toggle normal profile and verify restart.
+- Simulate renderer and browser failures using a disposable fixture; verify Try again recreates only necessary views and session/pin data persists. Verify auxiliary failure does not incorrectly mark the whole tab failed.
+- Review a trusted locally unpacked extension with localized name and BOM; check permissions, Cancel, enable/disable/remove, unchanged folder during review. No direct store install; private mode excludes extensions.
+- Run all previous smoke checks on Windows, including clean setup, upgrade, uninstall, themes, PIN, pinned favicons and shortcut dialogs. Record pass/fail rather than assuming cross-build means native UI validation.

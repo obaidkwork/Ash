@@ -17,7 +17,8 @@ internal sealed record ExtensionManifest(string Directory,string Name,string Ver
         if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0||(file.Attributes&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Choose a normal local extension folder, not a linked folder or manifest.");
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-        using var doc=JsonDocument.Parse(stream,new(){MaxDepth=32});
+        using var reader=new StreamReader(stream,System.Text.Encoding.UTF8,detectEncodingFromByteOrderMarks:true);
+        using var doc=JsonDocument.Parse(reader.ReadToEnd(),new(){MaxDepth=32});
         var root=doc.RootElement;
         if(root.ValueKind!=JsonValueKind.Object)throw new IOException("The extension manifest must be a JSON object.");
         if(root.EnumerateObject().GroupBy(x=>x.Name,StringComparer.Ordinal).Any(x=>x.Count()>1))
@@ -28,7 +29,7 @@ internal sealed record ExtensionManifest(string Directory,string Name,string Ver
                 throw new IOException("The extension manifest is missing a valid "+key+".");
             return s;
         }
-        var name=Field("name",256);var version=Field("version",32);
+        var name=LocalizedName(directory,root,Field("name",256));var version=Field("version",32);
         if(!root.TryGetProperty("manifest_version",out var manifest)||!manifest.TryGetInt32(out int mv)||mv is not (2 or 3))
             throw new IOException("Only standard Chromium Manifest V2 or V3 extension folders can be reviewed. Runtime support varies.");
         static string[] Strings(JsonElement value)
@@ -63,6 +64,34 @@ internal sealed record ExtensionManifest(string Directory,string Name,string Ver
         // Full manifest available for review without executing extension code.
         var formatted=JsonSerializer.Serialize(root,new JsonSerializerOptions{WriteIndented=true});
         return new(directory,name,version,mv,permissions,optional,sites.Distinct(StringComparer.Ordinal).ToArray(),formatted);
+    }
+    // Chromium packages commonly localize their name with __MSG_key__.
+    // Resolve only the declared locale's bounded local messages file; do not
+    // execute scripts or follow linked directories/files.
+    static string LocalizedName(string directory,JsonElement root,string name)
+    {
+        if(!name.StartsWith("__MSG_",StringComparison.OrdinalIgnoreCase)||!name.EndsWith("__",StringComparison.Ordinal)||name.Length<=8)return name;
+        if(!root.TryGetProperty("default_locale",out var declared)||declared.ValueKind!=JsonValueKind.String||
+            declared.GetString() is not string locale||locale.Length is <2 or >32||
+            !locale.All(c=>char.IsAsciiLetterOrDigit(c)||c is '_' or '-'))return name;
+        try
+        {
+            var locales=Path.Combine(directory,"_locales");
+            var folder=Path.Combine(locales,locale);
+            var file=new FileInfo(Path.Combine(folder,"messages.json"));
+            if(!System.IO.Directory.Exists(locales)||!System.IO.Directory.Exists(folder)||!file.Exists||file.Length>1024*1024||
+               File.GetAttributes(locales).HasFlag(FileAttributes.ReparsePoint)||File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)||file.Attributes.HasFlag(FileAttributes.ReparsePoint))return name;
+            using var doc=JsonDocument.Parse(File.ReadAllText(file.FullName),new(){MaxDepth=16});
+            if(doc.RootElement.ValueKind!=JsonValueKind.Object)return name;
+            var key=name[6..^2];
+            foreach(var entry in doc.RootElement.EnumerateObject())
+                if(entry.Name.Equals(key,StringComparison.OrdinalIgnoreCase)&&entry.Value.ValueKind==JsonValueKind.Object&&
+                   entry.Value.TryGetProperty("message",out var message)&&message.ValueKind==JsonValueKind.String&&
+                   message.GetString() is string localized&&localized.Length is >0 and <=256&&!string.IsNullOrWhiteSpace(localized)&&!localized.Any(char.IsControl))
+                    return localized;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException){ }
+        return name;
     }
     public string PermissionSummary()
     {

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace Ash;
 
@@ -10,18 +11,88 @@ public sealed partial class MainWindow
     readonly Dictionary<Guid,bool> memoryRequests=new();
     DispatcherTimer? memoryTimer;
     bool memoryHintUnavailable;
+    readonly BackgroundMemoryBudget sleepBudget=new(BackgroundMemoryBudget.SleepGraceMilliseconds);
+    readonly HashSet<Guid> sleepAttempted=[];
+    readonly Dictionary<Guid,CoreWebView2> sleepPending=[];
+    DispatcherTimer? sleepTimer;
+
+    bool SpaceDownloading()=>state.DownloadHistory.Any(d=>d.SpaceId==activeWorkspace&&downloads.CanCancel(d));
+    bool CanSleepView(Guid id,CoreWebView2 core)
+    {
+        var tab=Work.Tabs.FirstOrDefault(t=>t.Id==id);
+        if(closing||tab==null||errors.ContainsKey(id))return false;
+        if(!BackgroundMemoryBudget.CanSleep(state.SleepInactiveTabs,id==Work.ActiveTab,tab.Pinned,
+            navigationActivity.IsLoading(id,false),false,SpaceDownloading(),lockedSpace,isPrivate))return false;
+        try{return !core.IsDocumentPlayingAudio;}
+        catch(Exception ex) when(ex is NotImplementedException or InvalidOperationException or COMException){return false;}
+    }
+
+    void WakeTab(Guid id,CoreWebView2 core)
+    {
+        sleepBudget.Forget(id);
+        if(!sleepAttempted.Remove(id)&&!sleepPending.ContainsKey(id))return;
+        try{if(core.IsSuspended)core.Resume();}
+        catch(Exception ex) when(ex is NotImplementedException or InvalidOperationException or COMException){System.Diagnostics.Debug.WriteLine(ex);}
+    }
+
+    async Task SleepTab(Guid id,WebView2CompositionControl view,CoreWebView2 core)
+    {
+        sleepPending[id]=core;
+        try
+        {
+            bool suspended=await core.TrySuspendAsync();
+            // Selection, lock, activity and disposal may change while the engine
+            // completes its async request. Never leave an active tab suspended.
+            if(!views.TryGetValue(id,out var current)||!ReferenceEquals(current,view)||closing)return;
+            if(suspended&&(!sleepAttempted.Contains(id)||!CanSleepView(id,core)))
+            {
+                try{if(core.IsSuspended)core.Resume();}
+                catch(Exception ex) when(ex is NotImplementedException or InvalidOperationException or COMException){System.Diagnostics.Debug.WriteLine(ex);}
+                sleepBudget.Forget(id);sleepAttempted.Remove(id);
+            }
+        }
+        catch(Exception ex) when(ex is NotImplementedException or InvalidOperationException or COMException){System.Diagnostics.Debug.WriteLine(ex);}
+        finally{if(sleepPending.TryGetValue(id,out var pending)&&ReferenceEquals(pending,core))sleepPending.Remove(id);}
+    }
+
+    void RefreshTabSleeping()
+    {
+        sleepTimer?.Stop();
+        if(closing||views.Count==0)return;
+        if(!state.SleepInactiveTabs&&sleepAttempted.Count==0&&sleepPending.Count==0){sleepBudget.Clear();return;}
+        long now=Environment.TickCount64;
+        long? next=null;
+        foreach(var (id,view) in views.ToArray())
+        {
+            if(view.CoreWebView2 is not CoreWebView2 core)continue;
+            if(!CanSleepView(id,core)){WakeTab(id,core);continue;}
+            var decision=sleepBudget.Evaluate(id,true,now);
+            if(decision.RecheckInMilliseconds is long delay)
+                next=next is long current?Math.Min(current,delay):delay;
+            if(decision.Low&&!sleepPending.ContainsKey(id)&&sleepAttempted.Add(id))
+                _=SleepTab(id,view,core);
+        }
+        if(next is not long recheck)return;
+        if(sleepTimer==null)
+        {
+            sleepTimer=new DispatcherTimer(DispatcherPriority.Background,Dispatcher);
+            sleepTimer.Tick+=(_,_)=>RefreshTabSleeping();
+        }
+        sleepTimer.Interval=TimeSpan.FromMilliseconds(Math.Max(1,recheck));sleepTimer.Start();
+    }
 
     // Event-driven and one-shot: there is no permanent polling timer. A hidden
     // tab gets a normal warm grace period so rapidly switched tabs don't churn.
     void RefreshMemoryTargets()
     {
         memoryTimer?.Stop();
+        RefreshTabSleeping();
         if(closing||memoryHintUnavailable||views.Count==0)return;
         var now=Environment.TickCount64;
         long? next=null;
         // Conservatively protect every active view in a Space while any download
         // is running there. Download tracking remains independent of renderer state.
-        bool downloading=state.DownloadHistory.Any(d=>d.SpaceId==activeWorkspace&&downloads.CanCancel(d));
+        bool downloading=SpaceDownloading();
         foreach(var (id,view) in views)
         {
             if(view.CoreWebView2 is not CoreWebView2 core||errors.ContainsKey(id))continue;
@@ -95,7 +166,7 @@ public sealed partial class MainWindow
                 if(memoryRequests.GetValueOrDefault(id)&&view.CoreWebView2 is CoreWebView2 existing)
                     try{existing.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;}
                     catch(Exception e) when(e is NotImplementedException or InvalidOperationException or COMException){}
-            ResetMemoryTargets();
+            memoryTimer?.Stop();memoryBudget.Clear();memoryRequests.Clear();
         }
         RefreshMemoryTargets();
     }
@@ -104,10 +175,11 @@ public sealed partial class MainWindow
     {
         memoryBudget.Forget(id);
         memoryRequests.Remove(id);
+        sleepBudget.Forget(id);sleepAttempted.Remove(id);sleepPending.Remove(id);
     }
     void ResetMemoryTargets()
     {
-        memoryTimer?.Stop();
-        memoryBudget.Clear();memoryRequests.Clear();
+        memoryTimer?.Stop();sleepTimer?.Stop();
+        memoryBudget.Clear();memoryRequests.Clear();sleepBudget.Clear();sleepAttempted.Clear();sleepPending.Clear();
     }
 }

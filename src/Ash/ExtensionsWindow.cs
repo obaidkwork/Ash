@@ -87,8 +87,9 @@ internal sealed class ExtensionsWindow:AshDialog
             if(new ExtensionReviewWindow(this,manifest).ShowDialog()!=true)return;
             // Refuse a manifest changed while the review was open. WebView2 itself
             // validates the full package and uninstalls it if its content changes.
-            if(ExtensionManifest.Read(chooser.FolderName).Json!=manifest.Json)
-                throw new IOException("The extension manifest changed during review. Select the folder again.");
+            var reviewedAgain=ExtensionManifest.Read(chooser.FolderName);
+            if(reviewedAgain.Json!=manifest.Json||reviewedAgain.Name!=manifest.Name)
+                throw new IOException("The extension manifest or its localized name changed during review. Select the folder again.");
             await Run(async()=>{var extension=await profile.AddBrowserExtensionAsync(manifest.Directory);await Refresh();status.Text=$"Installed {extension.Name}. Runtime compatibility can vary by extension.";});
         }
         catch(Exception ex){status.Text="Could not review this extension. "+ex.Message;}

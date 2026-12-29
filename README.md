@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.18
+# Ash — developer preview 0.1.19
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -39,6 +39,14 @@ The original approved concept images are retained in [design/](design/).
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.19
+
+- Performance settings: optional five-minute inactive-tab sleeping, off by default. Selecting a sleeping tab resumes the live WebView without navigation. Pinned tabs, active navigation, audio, downloads, locked Spaces and private windows are excluded. Existing automatic low-memory hints remain available.
+- Session recovery can repair an interrupted atomic save using the newest complete Ash snapshot if the main file is unavailable; valid committed state takes precedence. The damaged primary and backup are preserved until a successful replacement. Ignore stale, partial and unrelated temporary files.
+- Downloads can start only from the active unlocked view; existing transfers continue. Explicitly cancel certificate errors and retain default-deny site permissions. Handle password-saving preference errors without silently changing the saved setting.
+- Recover main renderer/browser failures without treating auxiliary-process failures as tab crashes. Local extension review accepts UTF-8 BOM manifests and resolves declared localized names, without following linked locale paths. Direct store installation remains unsupported.
+- Windows x64 cross-build and automated regression checks; native Windows sleeping, recovery and extension tests remain pending. See [reliability checklist](scripts/WINDOWS-SMOKE.md#reliability-and-security-0119).
 
 ## What’s new in 0.1.18
 

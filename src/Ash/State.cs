@@ -33,6 +33,7 @@ public class BrowserState
     public bool SidebarOpen { get; set; }
     public BrowserAppearance Appearance {get;set;} = new();
     public bool PasswordSavingEnabled {get;set;}=true;
+    public bool SleepInactiveTabs {get;set;}
     public List<Visit> History {get;set;}=[];
     public List<DownloadRecord> DownloadHistory {get;set;}=[];
     public List<Shortcut> Shortcuts { get; set; } = [new() { Title="Google", Url="https://www.google.com/" },new(){Title="YouTube",Url="https://www.youtube.com/"},new(){Title="Gmail",Url="https://mail.google.com/"},new(){Title="GitHub",Url="https://github.com/"}];
@@ -170,6 +171,8 @@ public class StateStore(string directory)
     public string BackupPath => PathName + ".bak";
     public bool LoadFailed { get; private set; }
     public bool RecoveredFromBackup { get; private set; }
+    public bool RecoveredFromInterruptedSave { get; private set; }
+    string? recoveredTemp;
     static readonly JsonSerializerOptions WriteOptions=new(){WriteIndented=true};
     byte[]? lastDigest;
     long lastLength;
@@ -179,11 +182,37 @@ public class StateStore(string directory)
     {
         lastDigest=null;
         LoadFailed = false;
-        RecoveredFromBackup = false;
+        RecoveredFromBackup = false;RecoveredFromInterruptedSave=false;recoveredTemp=null;
         if (File.Exists(PathName))
         {
             try { return Read(PathName); }
             catch (JsonException) { LoadFailed = true; }
+        }
+        // A crash can occur after a complete snapshot has been flushed but before
+        // it is renamed into place. Only consider exact Ash temporary filenames;
+        // a valid primary always wins. Do not follow filesystem links.
+        if(Directory.Exists(directory))
+        {
+            var candidates=Directory.EnumerateFiles(directory,"session.json.tmp-*")
+                .Where(path=>Guid.TryParseExact(Path.GetFileName(path)["session.json.tmp-".Length..],"N",out _))
+                .Select(path=>new FileInfo(path)).Where(file=>!file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                .Where(file=>!File.Exists(BackupPath)||file.LastWriteTimeUtc>=File.GetLastWriteTimeUtc(BackupPath))
+                .OrderByDescending(file=>file.LastWriteTimeUtc).Take(8);
+            foreach(var candidate in candidates)
+            {
+                try
+                {
+                    using var document=JsonDocument.Parse(File.ReadAllText(candidate.FullName));
+                    if(document.RootElement.ValueKind!=JsonValueKind.Object||!document.RootElement.TryGetProperty("Workspaces",out var spaces)||spaces.ValueKind!=JsonValueKind.Array||spaces.GetArrayLength()==0)
+                        continue;
+                    var recovered=document.RootElement.Deserialize<BrowserState>()??throw new JsonException("Session root is null.");
+                    recovered.Normalize();
+                    RecoveredFromInterruptedSave=true;recoveredTemp=candidate.FullName;
+                    return recovered;
+                }
+                catch(JsonException){ /* Incomplete snapshot: preserve and try older candidates. */ }
+                catch(FileNotFoundException){ /* The temp vanished; try another. */ }
+            }
         }
         if (File.Exists(BackupPath))
         {
@@ -216,7 +245,7 @@ public class StateStore(string directory)
         var payload=JsonSerializer.SerializeToUtf8Bytes(state,WriteOptions);
         var digest=SHA256.HashData(payload);
         var existing=new FileInfo(PathName);
-        if(!LoadFailed&&!RecoveredFromBackup&&lastDigest!=null&&
+        if(!LoadFailed&&!RecoveredFromBackup&&!RecoveredFromInterruptedSave&&lastDigest!=null&&
             existing.Exists&&existing.Length==lastLength&&existing.LastWriteTimeUtc==lastWriteUtc&&
             digest.AsSpan().SequenceEqual(lastDigest))return false;
         var temp = PathName + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -242,7 +271,14 @@ public class StateStore(string directory)
             }
             else File.Move(temp, PathName);
             LoadFailed = false;
-            RecoveredFromBackup = false;
+            RecoveredFromBackup = false;RecoveredFromInterruptedSave=false;
+            if(recoveredTemp is string recovered)
+            {
+                // Only retire the exact recovered snapshot after committing the replacement.
+                try{if(File.Exists(recovered)&&!File.GetAttributes(recovered).HasFlag(FileAttributes.ReparsePoint))File.Delete(recovered);}
+                catch(IOException){}catch(UnauthorizedAccessException){}
+                recoveredTemp=null;
+            }
             var saved=new FileInfo(PathName);
             lastDigest=digest;lastLength=saved.Length;lastWriteUtc=saved.LastWriteTimeUtc;
             return true;

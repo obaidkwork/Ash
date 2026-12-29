@@ -31,6 +31,17 @@ internal static class ExtensionManifestChecks
             check(Rejected(),"reject unsupported manifest versions");
             Put("""{"name":"Valid V2","version":"1","manifest_version":2,"permissions":["<all_urls>"]}""");
             check(ExtensionManifest.Read(folder).PermissionSummary().Contains("<all_urls>"),"review broad legacy extension host access");
+            var localizedDirectory=Path.Combine(folder,"_locales","en_US");
+            Directory.CreateDirectory(localizedDirectory);
+            File.WriteAllText(Path.Combine(localizedDirectory,"messages.json"),"""{"extensionName":{"message":"Localized Example"}}""");
+            Put("""{"name":"__MSG_extensionName__","version":"1","manifest_version":3,"default_locale":"en_US"}""");
+            check(ExtensionManifest.Read(folder).Name=="Localized Example","review resolves Chromium localized extension name");
+            File.WriteAllText(Path.Combine(localizedDirectory,"messages.json"),"""{"EXTENSIONNAME":{"message":"Updated Name"}}""");
+            check(ExtensionManifest.Read(folder).Name=="Updated Name","localized review detects modified name");
+            Put("""{"name":"__MSG_extensionName__","version":"1","manifest_version":3,"default_locale":"../en_US"}""");
+            check(ExtensionManifest.Read(folder).Name=="__MSG_extensionName__","localized manifest never follows locale path traversal");
+            File.WriteAllText(path,"""{"name":"BOM Example","version":"1","manifest_version":3}""",new System.Text.UTF8Encoding(true));
+            check(ExtensionManifest.Read(folder).Name=="BOM Example","UTF8 BOM manifest reviewed");
             File.Delete(path);
             check(Rejected(),"reject missing extension manifest");
             File.WriteAllBytes(path,new byte[1024*1024+1]);

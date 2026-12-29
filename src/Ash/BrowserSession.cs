@@ -100,6 +100,10 @@ internal sealed class BrowserSession
         AshTheme.Apply(State.Appearance);
         foreach(var win in windows.ToArray())win.RefreshAppearanceFromSession();
     }
+    public void RefreshPerformance()
+    {
+        foreach(var window in windows.ToArray())window.RefreshPerformanceFromSession();
+    }
     public void CloseAllForUpdate()
     {
         foreach(var win in windows.ToArray())win.Close();

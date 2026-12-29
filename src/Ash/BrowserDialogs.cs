@@ -132,7 +132,7 @@ internal sealed class PasswordWindow:AshDialog
             finally{clear.IsEnabled=true;save.IsEnabled=true;}
         };SetFooter(clear,save);
     }
-    static ControlTemplate ToggleTemplate()
+    internal static ControlTemplate ToggleTemplate()
     {
         var template=new ControlTemplate(typeof(CheckBox));
         var switchHost=new FrameworkElementFactory(typeof(Grid));switchHost.AppendChild(AshVisuals.Interaction());
@@ -155,4 +155,22 @@ internal sealed class ConfirmAshDialog:AshDialog
         var yes=Button(action,()=>DialogResult=true,140);yes.Background=new SolidColorBrush(Color.FromRgb(140,54,65));yes.Foreground=Brushes.White;SetFooter(cancel,yes);
     }
     public static bool Ask(Window owner,string heading,string detail,string action)=>new ConfirmAshDialog(owner,heading,detail,action).ShowDialog()==true;
+}
+
+
+internal sealed class PerformanceWindow:AshDialog
+{
+    public bool SleepInactiveTabs{get;private set;}
+    public PerformanceWindow(Window owner,bool enabled):base(owner,"Performance","Manage inactive tabs",440,360)
+    {
+        SleepInactiveTabs=enabled;
+        Body.Children.Add(Detail("Ash automatically reduces memory targets for quiet background tabs without closing or reloading them."));
+        Body.Children.Add(Caption("TAB SLEEP"));
+        var toggle=new CheckBox{Content="Sleep inactive tabs",IsChecked=enabled,Foreground=B("#efeff5"),Template=PasswordWindow.ToggleTemplate(),FocusVisualStyle=AshVisuals.KeyboardCue,Cursor=Cursors.Hand};
+        toggle.Checked+=(_,_)=>SleepInactiveTabs=true;toggle.Unchecked+=(_,_)=>SleepInactiveTabs=false;
+        Body.Children.Add(Card(toggle,12));
+        Body.Children.Add(Detail("Optional: after five idle minutes, eligible background pages may pause their scripts. Selecting the tab resumes it without a reload. Pinned tabs, navigation, audio and active downloads are protected. Off by default."));
+        var cancel=Button("Cancel",()=>DialogResult=false);cancel.IsCancel=true;
+        var save=Button("Apply",()=>DialogResult=true);save.IsDefault=true;save.Background=B("#393646");SetFooter(cancel,save);
+    }
 }
