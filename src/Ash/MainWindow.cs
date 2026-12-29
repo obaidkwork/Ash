@@ -79,8 +79,8 @@ public sealed partial class MainWindow : Window
 
         Title=isPrivate?"Ash • Private":"Ash"; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
         Width=1408;Height=868;MinWidth=720;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
-        WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
-        SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd);};
+        WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(6));
+        SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");};
         var outer=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
         var root=chromeRoot;root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(36)});root.RowDefinitions.Add(new RowDefinition());
         outer.Children.Add(root);outer.Children.Add(lockOverlay);Content=outer;
@@ -113,9 +113,9 @@ public sealed partial class MainWindow : Window
         loadTrace.SetBinding(FrameworkElement.MarginProperty,new System.Windows.Data.Binding(nameof(Margin)){Source=toolbar});
         content.Children.Add(loadTrace);
 
-        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false};
+        var frame=new Border{BorderBrush=B("#383b41"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),IsHitTestVisible=false,Visibility=WindowPlacement.UsesNativeCorners?Visibility.Collapsed:Visibility.Visible};
         Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,100);root.Children.Add(frame);
-        StateChanged+=(_,_)=>frame.Visibility=WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+        StateChanged+=(_,_)=>frame.Visibility=WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
         newTab.Background=Page;
         greetingIcon.Source=AshBrand.Icon;greetingIcon.Width=64;greetingIcon.Height=64;greetingIcon.Margin=new Thickness(0,0,0,25);greeting.Children.Add(greetingIcon);
         greetingTitle.Text=isPrivate?"Private window":"Where to next?";greetingTitle.FontSize=36;greetingTitle.FontWeight=FontWeights.Medium;greetingTitle.TextAlignment=TextAlignment.Center;greeting.Children.Add(greetingTitle);
@@ -932,6 +932,7 @@ public sealed partial class MainWindow : Window
     {
         if(closing)return;
         if(isPrivate)state.Appearance=session.State.Appearance.Copy();
+        var hwnd=new WindowInteropHelper(this).Handle;if(hwnd!=IntPtr.Zero)WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");
         bool schemeChanged=siteIcons.Theme!=state.Appearance.Theme;
         siteIcons.SetTheme(state.Appearance.Theme);
         if(schemeChanged)

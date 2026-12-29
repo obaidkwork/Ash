@@ -11,7 +11,7 @@ public readonly record struct MaximizePlacement(int X, int Y, int Width, int Hei
                work.Right - work.Left, work.Bottom - work.Top);
 }
 
-internal static class WindowPlacement
+internal static partial class WindowPlacement
 {
     public const int GetMinMaxInfo = 0x0024;
     const uint DefaultToNearest = 2;
@@ -63,14 +63,14 @@ internal static class WindowPlacement
         return info.Work.Pixels;
     }
 
-    public static void ApplyAppearance(IntPtr hwnd)
+    public static void ApplyAppearance(IntPtr hwnd,bool light=false)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
         int round = 2; // DWMWCP_ROUND: Windows controls rounding for maximized/snapped windows.
         DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
-        int dark = 1;
+        int dark = light?0:1;
         DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
-        int border = 0x00413b38; // COLORREF in BGR order.
+        int border = light?0x00dadada:0x003b3b3b; // Native theme-matched outer border in COLORREF order.
         DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));
     }
 }

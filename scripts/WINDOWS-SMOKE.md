@@ -102,7 +102,7 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 
 - Start the smaller full setup on a clean Windows x64 VM with WebView2 installed but no separate .NET 10 desktop runtime. Check the existing matte UI, explicit Install, top-right close, and Open Ash checkbox. Launch from Done and Start; verify the browser is unelevated.
 - Upgrade 0.1.13 via Check for updates, confirm smaller download, verify checksum, then click Install. Preserve tabs, Space state, shortcuts, appearance, history and locally managed profile data.
-- Verify the installation contains Ash-Uninstall.exe, its DLL, runtimeconfig/deps JSON and Ash-Uninstall.files alongside shared self-contained runtime files. Run Windows Installed apps → Ash Browser → Uninstall, cancel once, then confirm. Verify Program Files\Ash and the uninstaller registration are removed while the profile remains; worker cleanup must remove unlocked files and schedule locked files and their parent directories for deletion at reboot. Restart and check no recognized temporary worker remains.
+- Verify the installation contains Ash-Uninstall.exe, its DLL, runtimeconfig/deps JSON and Ash-Uninstall.files alongside shared self-contained runtime files. Run Windows Installed apps → Ash Browser → Uninstall, cancel once, then confirm. Verify Program Files\Ash and the uninstaller registration are removed while the profile remains; worker cleanup must remove unlocked installation files and schedule locked installation files and their parent directories for deletion at reboot. With a disposable profile, repeat uninstall with explicit profile removal checked; verify the interactive user’s Ash data is removed without following links, and check that downloads outside the profile remain. Reinstall and verify fresh onboarding. Restart and check no recognized temporary worker remains.
 - Test corrupt/missing worker component on a disposable installation; uninstall must refuse staging and direct the tester to repair via the full setup. Never test corruption against a user's real install.
 
 ## Installer controls (0.1.15)
@@ -150,6 +150,6 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 
 See [PRE-BETA.md](../PRE-BETA.md) for the complete native Windows matrix and local compatibility fixture. Test default-browser registration and link forwarding, security consent, cleanup, website and extension compatibility during the approved public beta test cycle; record outstanding or failed checks accurately.
 
-## First-launch Studio onboarding (0.1.21)
+## First-launch Studio onboarding (0.1.22)
 
-See the [Studio onboarding checklist](../PRE-BETA.md#studio-onboarding-0121--native-checks-pending). Use a clean disposable Windows profile and an existing upgraded profile; test full completion, skip, cancel, restart, replay, default-app settings, external links, both themes, glass and scaling.
+See the [Studio onboarding checklist](../PRE-BETA.md#studio-onboarding-0122--native-checks-pending). Use a clean disposable Windows profile and an existing upgraded profile; test full completion, skip, cancel, restart, replay, default-app settings, external links, both themes, glass and scaling.

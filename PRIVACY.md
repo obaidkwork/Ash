@@ -8,7 +8,7 @@ Normal session data, tab URLs, Spaces, history, bookmarks, shortcuts, preference
 
 ## Private windows
 
-Private windows use isolated InPrivate WebView2 data directories and omit normal history/session/favicons. Temporary profile cleanup is best effort; files held open by the engine may remain until cleanup at a later startup. Files you download remain on disk. Private mode does not hide activity from websites, networks, Windows or administrators. Uninstall retains normal local browsing data.
+Private windows use isolated InPrivate WebView2 data directories and omit normal history/session/favicons. Temporary profile cleanup is best effort; files held open by the engine may remain until cleanup at a later startup. Files you download remain on disk. Private mode does not hide activity from websites, networks, Windows or administrators. Uninstall retains normal local browsing data by default. If you explicitly choose the full Ash data removal checkbox, the uninstaller attempts to remove the interactive desktop user’s Ash local profile, including normal and private profile data, preferences, and history. Downloads stored outside the Ash profile and other Windows users’ data are unaffected.
 
 ## Network requests
 

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -13,6 +14,12 @@ internal static class InstalledBrowserLaunch
     const uint PROCESS_QUERY_LIMITED_INFORMATION=0x1000, TOKEN_QUERY=0x0008;
     [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint processId);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(uint processId);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window,int command);
     [DllImport("kernel32.dll",SetLastError=true)] static extern SafeFileHandle OpenProcess(uint access,bool inherit,uint processId);
     [DllImport("advapi32.dll",SetLastError=true)] static extern bool OpenProcessToken(SafeFileHandle process,uint access,out SafeFileHandle token);
     [DllImport("advapi32.dll",SetLastError=true)] static extern bool GetTokenInformation(SafeFileHandle token,int infoClass,out int elevation,int length,out int returned);
@@ -35,7 +42,7 @@ internal static class InstalledBrowserLaunch
             if(elevation!=0)throw new InvalidOperationException("Windows Explorer is running as administrator.");
         }
     }
-    public static void Open(string installDirectory,string workingDirectory)
+    public static async Task OpenAsync(string installDirectory,string workingDirectory,IntPtr setupWindow)
     {
         var exe=Path.Combine(installDirectory,"Ash.exe");
         if(!InstallerFiles.OwnsDirectory(installDirectory)||!File.Exists(exe))
@@ -64,12 +71,50 @@ internal static class InstalledBrowserLaunch
             // Recheck the shell hasn't been replaced since the desktop was found.
             if(ShellProcess()!=pid)throw new InvalidOperationException("The Windows desktop changed while setup was finishing.");
             RequireUnelevated(pid);
+            // This call is made in response to the foreground installer Done click.
+            // Give the trusted shell permission to activate the app it launches.
+            if(GetForegroundWindow()==setupWindow)AllowSetForegroundWindow(pid);
             application.ShellExecute(exe,"",workingDirectory,"open",1);
         }
         finally
         {
             foreach(var obj in new[]{appObject,viewObject,desktopObject,windowsObject})
                 if(obj!=null&&Marshal.IsComObject(obj))Marshal.ReleaseComObject(obj);
+        }
+        // Do not close the foreground setup window before Ash's main window
+        // exists. The installer can transfer activation while it still owns
+        // foreground; if the user switches to another app, leave focus alone.
+        await ActivateWhenReady(exe,setupWindow);
+    }
+    static async Task ActivateWhenReady(string exe,IntPtr setupWindow)
+    {
+        using var current=Process.GetCurrentProcess();
+        var elapsed=Stopwatch.StartNew();
+        while(elapsed.Elapsed<TimeSpan.FromSeconds(12))
+        {
+            if(GetForegroundWindow()!=setupWindow)return;
+            foreach(var process in Process.GetProcessesByName("Ash"))
+            {
+                using(process)
+                {
+                    try
+                    {
+                        if(process.SessionId!=current.SessionId||
+                            !string.Equals(process.MainModule?.FileName,exe,StringComparison.OrdinalIgnoreCase))continue;
+                        var window=process.MainWindowHandle;
+                        if(window==IntPtr.Zero||!IsWindowVisible(window)||
+                            GetWindowThreadProcessId(window,out uint owner)==0||owner!=(uint)process.Id)continue;
+                        // Recheck immediately before activation; never use a
+                        // permanent topmost flag or change a different app's focus.
+                        if(GetForegroundWindow()!=setupWindow)return;
+                        AllowSetForegroundWindow(owner);
+                        if(IsIconic(window))ShowWindowAsync(window,9); // SW_RESTORE
+                        if(SetForegroundWindow(window)||GetForegroundWindow()==window)return;
+                    }
+                    catch(Win32Exception){}catch(InvalidOperationException){}
+                }
+            }
+            await Task.Delay(125);
         }
     }
 }

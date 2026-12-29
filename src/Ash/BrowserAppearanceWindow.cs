@@ -58,8 +58,9 @@ internal class AshDialog:Window
         MaxHeight=Math.Max(280,work.Height-32);
         ResizeMode=ResizeMode.NoResize;WindowStyle=WindowStyle.None;ShowInTaskbar=false;FontFamily=owner.FontFamily;FontSize=12;
         Background=B("#212328");Foreground=B("#efeff5");UseLayoutRounding=true;SnapsToDevicePixels=true;
-        WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
-        var frame=new Border{BorderBrush=B("#42454e"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(22,16,22,18)};
+        WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(0));
+        SourceInitialized+=(_,_)=>WindowPlacement.ApplyAppearance(new System.Windows.Interop.WindowInteropHelper(this).Handle,AshTheme.IsLight);
+        var frame=new Border{BorderBrush=B("#42454e"),BorderThickness=new Thickness(WindowPlacement.UsesNativeCorners?0:1),CornerRadius=new CornerRadius(WindowPlacement.UsesNativeCorners?0:12),Padding=new Thickness(22,16,22,18)};
         var root=new DockPanel();frame.Child=root;Content=frame;
         var header=new Grid{Margin=new Thickness(0,0,0,16)};
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(46)});

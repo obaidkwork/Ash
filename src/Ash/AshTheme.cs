@@ -6,6 +6,7 @@ namespace Ash;
 internal static class AshTheme
 {
     static BrowserAppearance settings=new();
+    public static bool IsLight=>settings.Theme=="Light";
     static readonly Dictionary<string,SolidColorBrush> brushes=new(StringComparer.OrdinalIgnoreCase);
     public static SolidColorBrush Paint(string hex)
     {

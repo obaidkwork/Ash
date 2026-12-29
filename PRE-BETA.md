@@ -2,13 +2,15 @@
 
 The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
-## Studio onboarding (0.1.21) — native checks pending
+## Studio onboarding (0.1.22) — native checks pending
 
 - Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
 - Finish applies chosen preferences and adds only unique Spaces with empty tabs. Restart shows the browser, not the wizard. Skip setup leaves current settings intact; closing an unfinished first run leaves it available next launch. An upgrade on an existing profile opens normally.
 - Existing normal unlocked profile: open Setup tour from the menu; cancel/skip must preserve settings, finish applies explicit preferences and never replaces an existing Space. Verify theme refresh across windows and no unexpected page reload.
 - External HTTP/HTTPS initial launch bypasses onboarding; open a second link during first-run and verify queued link reaches a normal window when setup closes. Windows Settings opens only by explicit click; never change defaults automatically.
-- 336 cross-platform tests passed. Windows visual and functional checks are deferred, not passed.
+- Verify both first-launch branded splash transitions, and that closing setup leaves no orphan splash/window or saved completion marker. Check reduced motion, install-launch foreground, and no permanent always-on-top behavior.
+- Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
+- Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Toggle Glass repeatedly with default sample and custom wallpaper and compare matte vs real frosted controls. Windows visual and functional checks are deferred, not passed.
 
 ## Current published preview
 
@@ -21,7 +23,7 @@ The project owner approved implementing Studio onboarding before native Windows 
 
 ## Native Windows reliability — pending
 
-- Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive. Verify correct application/uninstaller version and that setup requires explicit Install.
+- Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive by default. With a disposable test profile only, explicitly check full data removal, confirm the Ash folder is removed, reinstall and verify first-run onboarding. Confirm external Downloads and other Windows users’ profiles are preserved; check locked or linked paths result in a clear failure, not elevated arbitrary deletion. Verify correct application/uninstaller version and that setup requires explicit Install.
 - Simulated interrupted save and corrupt session using a disposable profile; confirm valid primary wins, newer complete orphan can recover and backup remains.
 - Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
 - Enable Performance → Sleep inactive tabs; type fictional form text and scroll in a quiet background tab. Wait five minutes, select it, verify form and scroll retained without reload. Test pinned, audio, navigation, download, lock and private exclusions, rapid selection and toggle off.

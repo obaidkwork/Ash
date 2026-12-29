@@ -32,13 +32,17 @@ internal sealed class BrowserSession
         onboarding=true;
         try
         {
+            StartupSplash.Play();
             var tour=new OnboardingWindow(this);
-            tour.ShowDialog();
+            tour.ContentRendered+=(_,_)=>{if(!tour.IsActive)tour.Activate();};
+            try{tour.ShowDialog();}
+            finally{AshTheme.Apply(State.Appearance);}
+            // Closing an unfinished first launch exits unless an external link arrived.
+            // Both splash transitions keep incoming links queued until the browser opens.
+            if(State.OnboardingVersion==0&&onboardingLinks.Count==0)return;
+            if(State.OnboardingVersion!=0)StartupSplash.Play();
         }
-        finally{onboarding=false;AshTheme.Apply(State.Appearance);}
-        // Closing the first-launch window exits unless an external link arrived.
-        // Skip setup is an explicit action that completes the marker.
-        if(State.OnboardingVersion == 0 && onboardingLinks.Count==0)return;
+        finally{onboarding=false;}
         Start(onboardingLinks.FirstOrDefault());
         foreach(var link in onboardingLinks.Skip(1))OpenExternalUrl(link);
         onboardingLinks.Clear();
@@ -76,7 +80,7 @@ internal sealed class BrowserSession
     MainWindow Open(Guid workspace,bool privateMode)
     {
         var win=new MainWindow(this,workspace,privateMode);
-        windows.Add(win);win.Closed+=(_,_)=>windows.Remove(win);win.Show();return win;
+        windows.Add(win);win.Closed+=(_,_)=>windows.Remove(win);win.Show();win.Activate();return win;
     }
     public void OpenSpace(Guid id)
     {

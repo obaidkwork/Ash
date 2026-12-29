@@ -13,14 +13,15 @@ internal sealed class AppearanceDialog:AshDialog
     readonly Func<string,Brush,double,FrameworkElement> glyph;
     public string ResultName=>this.field.Text.Trim();
     public string ResultColor=>color;public string ResultIcon=>icon;
-    public AppearanceDialog(Window owner,string title,string name,string color,string icon,bool workspace,string fallbackColor,Func<string,Brush,double,FrameworkElement> glyph)
+    public AppearanceDialog(Window owner,string title,string name,string color,string icon,bool workspace,string fallbackColor,Func<string,Brush,double,FrameworkElement> glyph,
+        Func<string,string?>? validateName=null,int maxNameLength=80)
         :base(owner,title,workspace?"Personalize this Space's name and badge.":"Personalize this tab group's name and badge.",438,447)
     {
         this.glyph=glyph;this.fallbackColor=fallbackColor;this.color=AppearanceCatalog.NormalizeColor(color,workspace);this.icon=AppearanceCatalog.NormalizeIcon(icon,workspace);
         var nameLabel=Caption("NAME");nameLabel.Margin=new Thickness(0,0,0,8);Body.Children.Add(nameLabel);
         var previewRow=new DockPanel{Margin=new Thickness(0,0,0,5)};
         preview.Width=38;preview.Height=38;preview.Margin=new Thickness(0,0,10,0);DockPanel.SetDock(preview,Dock.Left);previewRow.Children.Add(preview);
-        field.Text=name;field.MaxLength=80;field.Height=38;field.VerticalContentAlignment=VerticalAlignment.Center;field.Padding=new Thickness(10,5,10,5);field.Background=B("#17191f");field.Foreground=Foreground;field.BorderBrush=B("#42454e");field.BorderThickness=new Thickness(1);field.FontSize=13;
+        field.Text=name;field.MaxLength=maxNameLength;field.Style=AshVisuals.TextFieldStyle();field.CaretBrush=Foreground;field.Height=38;field.VerticalContentAlignment=VerticalAlignment.Center;field.Padding=new Thickness(10,5,10,5);field.Background=B("#17191f");field.Foreground=Foreground;field.BorderBrush=B("#42454e");field.BorderThickness=new Thickness(1);field.FontSize=13;
         System.Windows.Automation.AutomationProperties.SetName(field,workspace?"Space name":"Group name");
         previewRow.Children.Add(field);Body.Children.Add(previewRow);
         Body.Children.Add(Caption("COLOR"));
@@ -38,10 +39,17 @@ internal sealed class AppearanceDialog:AshDialog
             FrameworkElement art=key=="dot"?new Border{Width=13,Height=13,CornerRadius=new CornerRadius(4),Background=B("#bbbeca")}:glyph(key,B("#d5d6de"),20);
             var button=BadgeButton(art,37,36,()=>{this.icon=key;Refresh();});button.Margin=new Thickness(0,0,5,4);AshVisuals.CenterTooltip(button,label);System.Windows.Automation.AutomationProperties.SetName(button,label);icons.Add((button,key));grid.Children.Add(button);
         }
+        var error=Detail("");error.Foreground=B("#ff7779");error.Visibility=Visibility.Collapsed;
+        if(validateName!=null)Body.Children.Add(error);
         var cancel=Button("Cancel",()=>DialogResult=false);cancel.IsCancel=true;
-        var save=Button("Save",()=>{if(!string.IsNullOrWhiteSpace(field.Text))DialogResult=true;});save.IsDefault=true;save.Background=B("#393646");save.IsEnabled=!string.IsNullOrWhiteSpace(field.Text);
+        var save=Button("Save",()=>{
+            if(string.IsNullOrWhiteSpace(field.Text))return;
+            var message=validateName?.Invoke(ResultName);
+            if(message!=null){error.Text=message;error.Visibility=Visibility.Visible;field.Focus();return;}
+            DialogResult=true;
+        });save.IsDefault=true;save.Background=B("#393646");save.IsEnabled=!string.IsNullOrWhiteSpace(field.Text);
         SetFooter(cancel,save);
-        field.TextChanged+=(_,_)=>save.IsEnabled=!string.IsNullOrWhiteSpace(field.Text);
+        field.TextChanged+=(_,_)=>{save.IsEnabled=!string.IsNullOrWhiteSpace(field.Text);error.Visibility=Visibility.Collapsed;};
         Loaded+=(_,_)=>{field.Focus();field.SelectAll();};Refresh();
     }
     Button BadgeButton(object content,double w,double h,Action click)

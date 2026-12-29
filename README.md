@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.21
+# Ash — developer preview 0.1.22
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -36,13 +36,21 @@ The original approved concept images are retained in [design/](design/).
 2. Open Ash from Start if you did not launch it from setup. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
 3. On a genuinely new profile, explore the six-step Studio setup or select **Skip setup**. Existing profiles are not interrupted by upgrades; choose **Setup tour** in the browser menu to revisit it. Enter `https://example.org` or a search term in the floating address bar. The left-hand icon in the top strip toggles the sidebar.
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
-5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
+5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. By default it preserves your local browsing data. Select **Delete all Ash files, including my local data** to also permanently remove the interactive Windows user’s Ash profile (history, cookies, saved passwords, Spaces and preferences). Downloads saved outside the profile and other users’ profiles are not removed.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
 
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.22
+
+- Use one compositor-owned window frame and rounded corner treatment on Windows 11, with theme-matched borders and the previous WPF fallback on older Windows. Maximized windows remain fitted to the monitor work area.
+- Unified Studio onboarding and the browser's Create Space dialog, including name, icon and color selection. Glass appearance previews now use visibly frosted live controls with a meaningful sample backdrop, in both Light and Dark.
+- Branded **ash.** splash fades in before first-launch Studio setup and again after completion, following Windows reduced-motion settings. Existing users can still replay Setup tour.
+- Installer's optional Open Ash launches as the interactive desktop user and requests foreground activation without permanently pinning Ash on top.
+- Optional, unchecked full-profile removal in the uninstaller. Only the interactive user's Ash local data is eligible; unrelated and linked paths are not followed. Normal uninstalls preserve the profile. Native Windows visual, foreground, and uninstall validation is still pending.
 
 ## What’s new in 0.1.21
 

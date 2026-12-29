@@ -57,5 +57,52 @@ internal static class UninstallWorkerTests
                 &&!UninstallWorkerFiles.IsWorkerPath(Path.Combine(workerRoot,"unrelated",UninstallWorkerFiles.Prefix+Guid.NewGuid().ToString("N")),workerRoot),"worker must be a direct sibling with an exact GUID");
         }
         finally{Directory.Delete(workerRoot,true);}
+        ProfileCleanupTests(Check);
+    }
+
+    static void ProfileCleanupTests(Action<bool,string> Check)
+    {
+        var noCleanup=new SetupFlow(true);
+        Check(noCleanup.ShowRemoveLocalData&&!noCleanup.RemoveLocalData&&noCleanup.TryBegin()&&!noCleanup.RemoveLocalData&&!noCleanup.ShowRemoveLocalData,"normal uninstall defaults to retaining the profile");
+        noCleanup.Finish(false);
+        Check(noCleanup.TryBegin(true)&&!noCleanup.RemoveLocalData,"an uninstall retry cannot introduce a new deletion choice");
+        var cleanup=new SetupFlow(true);
+        Check(cleanup.TryBegin(true)&&cleanup.RemoveLocalData,"explicit Delete all Ash files choice captured only at start");
+        cleanup.Finish(false);Check(cleanup.TryBegin(false)&&cleanup.RemoveLocalData,"profile cleanup retry retains original deliberate choice");
+        var setup=new SetupFlow(false);
+        Check(!setup.ShowRemoveLocalData&&setup.TryBegin(true)&&!setup.RemoveLocalData,"installer never accepts user profile removal");
+        var root=Path.Combine(Path.GetTempPath(),"ash-profile-tests-"+Guid.NewGuid().ToString("N"));
+        var local=Path.Combine(root,"Local");
+        var profile=Path.Combine(local,"AshBrowser");
+        var otherApp=Path.Combine(local,"OtherApp");
+        var downloads=Path.Combine(root,"Downloads");
+        Directory.CreateDirectory(Path.Combine(profile,"WebView2","Profile"));
+        Directory.CreateDirectory(otherApp);Directory.CreateDirectory(downloads);
+        var otherData=Path.Combine(otherApp,"keep.txt");
+        var downloaded=Path.Combine(downloads,"keep.txt");
+        File.WriteAllText(otherData,"unrelated");File.WriteAllText(downloaded,"user download");
+        File.WriteAllText(Path.Combine(profile,"session.json"),"browsing data");
+        File.WriteAllText(Path.Combine(profile,"WebView2","Profile","Cookies"),"cookies");
+        try
+        {
+            LocalProfileCleanup.Remove(local);
+            Check(!Directory.Exists(profile)&&File.Exists(otherData)&&File.Exists(downloaded)&&Directory.Exists(local),"explicit cleanup removes only AshBrowser from the selected user's LocalAppData");
+            LocalProfileCleanup.Remove(local);
+            Check(!Directory.Exists(profile)&&File.Exists(otherData),"absent Ash profile cleanup is idempotent");
+            if(!OperatingSystem.IsWindows())
+            {
+                bool Reject(Action action){try{action();return false;}catch(IOException){return true;}}
+                Directory.CreateSymbolicLink(profile,otherApp);
+                Check(Reject(()=>LocalProfileCleanup.Remove(local))&&File.Exists(otherData),"profile path reparse point refused");
+                Directory.Delete(profile);Directory.CreateDirectory(profile);
+                var keep=Path.Combine(profile,"session.json");File.WriteAllText(keep,"keep until safe");
+                var childLink=Path.Combine(profile,"link");Directory.CreateSymbolicLink(childLink,otherApp);
+                Check(Reject(()=>LocalProfileCleanup.Remove(local))&&File.Exists(keep)&&File.Exists(otherData),"child reparse point refused before deleting any profile files");
+                var alias=Path.Combine(root,"Alias");Directory.CreateSymbolicLink(alias,local);
+                Check(Reject(()=>LocalProfileCleanup.Remove(alias))&&File.Exists(keep),"redirected ancestor refused");
+                Directory.Delete(alias);Directory.Delete(childLink);
+            }
+        }
+        finally{Directory.Delete(root,true);}
     }
 }

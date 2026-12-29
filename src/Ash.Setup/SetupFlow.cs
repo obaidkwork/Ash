@@ -15,10 +15,15 @@ public sealed class SetupFlow(bool removing)
         _=>""
     };
     public bool ShowOpenAsh=>!removing&&Stage==SetupStage.Complete;
+    public bool ShowRemoveLocalData=>removing&&Stage==SetupStage.Ready;
+    public bool RemoveLocalData {get;private set;}
     public bool CanClose=>!Busy;
-    public bool TryBegin()
+    public bool TryBegin(bool removeLocalData=false)
     {
         if(Stage is not (SetupStage.Ready or SetupStage.Failed))return false;
+        // Freeze the user's explicit choice for retries, including when the
+        // application is uninstalled but local data is still being removed.
+        if(Stage==SetupStage.Ready)RemoveLocalData=removing&&removeLocalData;
         Stage=SetupStage.Running;return true;
     }
     public void Finish(bool success)

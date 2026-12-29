@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -74,7 +75,9 @@ public static class SetupApp
                 int parent=int.Parse(args[1]);
                 try{using var p=Process.GetProcessById(parent);if(p.ProcessName=="Ash-Uninstall"&&!p.WaitForExit(60000))throw new IOException("The previous uninstaller is still closing. Please retry.");}catch(ArgumentException){}
             }
-            var win=new SetupWindow(Removing,InstallDir,p=>Run(p,updaterPid),()=>InstalledBrowserLaunch.Open(InstallDir,ProgramFiles));app.Run(win);
+            bool applicationRemoved=false;
+            var win=new SetupWindow(Removing,InstallDir,(p,removeData)=>Run(p,updaterPid,removeData,ref applicationRemoved),
+                hwnd=>InstalledBrowserLaunch.OpenAsync(InstallDir,ProgramFiles,hwnd));app.Run(win);
             if(locked)mutex.ReleaseMutex();
         }
         catch(Exception ex){MessageBox.Show(ex.Message,"Ash setup",MessageBoxButton.OK,MessageBoxImage.Error);}
@@ -104,7 +107,7 @@ public static class SetupApp
             // Remove unlocked files now; mapped files are removed at next reboot
             // before their directories. Never queue deletions outside a recognized worker.
             if(!UninstallWorkerFiles.Cleanup(dir,ProgramFiles,path=>MoveFileEx(path,null,4)))
-                MessageBox.Show("Windows could not fully clean the temporary Ash uninstaller. The browser's profile was not touched. You can restart and retry cleanup by running Ash setup.","Ash setup");
+                MessageBox.Show("Windows could not fully clean the temporary Ash uninstaller. You can restart and retry cleanup by running Ash setup.","Ash setup");
         }
         catch(IOException){}
         catch(UnauthorizedAccessException){}
@@ -140,12 +143,26 @@ public static class SetupApp
             Thread.Sleep(350);
         }
     }
-    static void Run(IProgress<(double Value,string Text)> progress,int? updaterPid)
+    static void Run(IProgress<(double Value,string Text)> progress,int? updaterPid,bool removeData,ref bool applicationRemoved)
     {
         if(string.IsNullOrWhiteSpace(ProgramFiles))throw new IOException("Could not locate the Windows Program Files folder.");
         if((File.GetAttributes(ProgramFiles)&FileAttributes.ReparsePoint)!=0)throw new IOException("Program Files is not a normal directory.");
         progress.Report((3,"Checking installation…"));WaitForBrowser(progress,updaterPid);
-        if(Removing){Uninstall(progress);return;}
+        if(Removing)
+        {
+            if(!applicationRemoved)
+            {
+                Uninstall(progress);applicationRemoved=true;
+            }
+            if(removeData)
+            {
+                progress.Report((90,"Removing your local Ash data…"));
+                try{InteractiveUserProfile.Remove();}
+                catch(Exception ex){throw new IOException("Ash is uninstalled, but your local data could not completely be removed. "+ex.Message+" Close Ash and retry cleanup, or remove the AshBrowser folder in your Windows local application data manually.",ex);}
+            }
+            progress.Report((100,"Ash has been uninstalled."));
+            return;
+        }
         Install(progress);
     }
     static void Install(IProgress<(double Value,string Text)> progress)
@@ -230,7 +247,6 @@ public static class SetupApp
             throw;
         }
         Directory.Delete(removed,true);
-        progress.Report((100,"Ash has been uninstalled."));
     }
 }
 
@@ -238,13 +254,15 @@ internal sealed class SetupWindow:Window
 {
     readonly TextBlock status=new(), detail=new();readonly Border fill=new(),track=new();readonly Button primary=new(),close=new();
     readonly CheckBox openAsh=new(){Content="Open Ash",IsChecked=true,Visibility=Visibility.Collapsed,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12),Cursor=System.Windows.Input.Cursors.Hand};
-    readonly SetupFlow flow;readonly string installDirectory;readonly Action launch;
-    readonly bool removing;readonly Action<IProgress<(double Value,string Text)>> operation;
+    readonly CheckBox removeLocalData=new(){Content="Delete all Ash files, including my local data",IsChecked=false,Visibility=Visibility.Collapsed,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12),Cursor=System.Windows.Input.Cursors.Hand};
+    readonly SetupFlow flow;readonly string installDirectory;readonly Func<IntPtr,Task> launch;
+    readonly bool removing;readonly Action<IProgress<(double Value,string Text)>,bool> operation;
+    bool openingAsh;
     static Brush B(string value)=>(Brush)new BrushConverter().ConvertFromString(value)!;
-    public SetupWindow(bool removing,string installDirectory,Action<IProgress<(double Value,string Text)>> operation,Action launch)
+    public SetupWindow(bool removing,string installDirectory,Action<IProgress<(double Value,string Text)>,bool> operation,Func<IntPtr,Task> launch)
     {
         this.removing=removing;this.operation=operation;this.installDirectory=installDirectory;this.launch=launch;flow=new SetupFlow(removing);
-        Title=removing?"Uninstall Ash":"Ash Setup";Width=500;Height=310;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;WindowStyle=WindowStyle.None;
+        Title=removing?"Uninstall Ash":"Ash Setup";Width=500;Height=removing?355:310;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;WindowStyle=WindowStyle.None;
         Background=B("#202020");Foreground=B("#efefef");FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(12),UseAeroCaptionButtons=false});
         var root=new Grid{ClipToBounds=true};root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3)});Content=root;
@@ -257,16 +275,23 @@ internal sealed class SetupWindow:Window
         var footer=new StackPanel{HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,0,0,18)};
         Grid.SetRow(footer,1);root.Children.Add(footer);
         openAsh.Foreground=Foreground;openAsh.FocusVisualStyle=null;StyleCheckBox(openAsh);footer.Children.Add(openAsh);
+        removeLocalData.Foreground=Foreground;removeLocalData.FocusVisualStyle=null;StyleCheckBox(removeLocalData);footer.Children.Add(removeLocalData);
+        removeLocalData.Checked+=(_,_)=>detail.Text="Permanently removes this Windows user's Ash profile, history, saved passwords, Spaces and preferences. Downloads outside Ash's profile and other users' data are kept.";
+        removeLocalData.Unchecked+=(_,_)=>detail.Text="Browsing data and preferences will be kept.";
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
         footer.Children.Add(buttons);
         StyleButton(primary);primary.Background=B("#393646");buttons.Children.Add(primary);
-        primary.Click+=(_,_)=>{
+        primary.Click+=async (_,_)=>{
+            if(openingAsh)return;
             if(flow.Stage==SetupStage.Complete)
             {
                 if(flow.ShouldOpenAsh(openAsh.IsChecked==true))
                 {
-                    try{launch();}
-                    catch(Exception){openAsh.IsChecked=false;detail.Text="Ash is installed. Windows could not open it without administrator privileges. Open Ash manually from Start.";return;}
+                    openingAsh=true;primary.IsEnabled=false;close.IsEnabled=false;openAsh.IsEnabled=false;
+                    status.Text="Opening Ash…";
+                    try{await launch(new WindowInteropHelper(this).Handle);}
+                    catch(Exception){openAsh.IsChecked=false;status.Text="Ash is installed.";detail.Text="Windows could not open Ash without administrator privileges. Open Ash manually from Start.";return;}
+                    finally{openingAsh=false;primary.IsEnabled=true;close.IsEnabled=true;openAsh.IsEnabled=true;}
                 }
                 Close();
             }
@@ -279,7 +304,7 @@ internal sealed class SetupWindow:Window
         PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape&&flow.CanClose){e.Handled=true;Close();}};
         central.MouseLeftButtonDown+=(_,e)=>{try{DragMove();}catch(InvalidOperationException){}};
         track.Background=B("#393b43");fill.Background=B("#b0a0ff");fill.HorizontalAlignment=HorizontalAlignment.Left;fill.Width=0;track.Child=fill;Grid.SetRow(track,2);root.Children.Add(track);
-        Closing+=(_,e)=>{if(!flow.CanClose)e.Cancel=true;};
+        Closing+=(_,e)=>{if(!flow.CanClose||openingAsh)e.Cancel=true;};
         RefreshActions();
     }
     static void StyleButton(Button b)
@@ -302,14 +327,15 @@ internal sealed class SetupWindow:Window
         primary.Content=flow.PrimaryLabel;primary.Visibility=flow.Busy?Visibility.Collapsed:Visibility.Visible;
         close.IsEnabled=flow.CanClose;close.Opacity=flow.CanClose?1:.38;
         openAsh.Visibility=flow.ShowOpenAsh?Visibility.Visible:Visibility.Collapsed;
+        removeLocalData.Visibility=flow.ShowRemoveLocalData?Visibility.Visible:Visibility.Collapsed;
     }
     async void Begin()
     {
-        if(!flow.TryBegin())return;
+        if(!flow.TryBegin(removeLocalData.IsChecked==true))return;
         fill.Background=B("#b0a0ff");fill.Width=0;bool success=false;RefreshActions();
-        status.Text=removing?"Uninstalling Ash…":"Installing Ash…";detail.Text=removing?"Keeping your browsing data.":"Installing to "+installDirectory;
+        status.Text=removing?"Uninstalling Ash…":"Installing Ash…";detail.Text=removing?(flow.RemoveLocalData?"Deleting your local Ash data.":"Keeping your browsing data."):"Installing to "+installDirectory;
         var progress=new Progress<(double Value,string Text)>(p=>{if(flow.Busy){fill.Width=Math.Max(0,track.ActualWidth*p.Value/100);status.Text=p.Text;}});
-        try{await Task.Run(()=>operation(progress));success=true;status.Text=removing?"Ash has been uninstalled.":"Ash is installed.";detail.Text=removing?"Your browsing data is unchanged.":"Installation completed successfully.";fill.Width=track.ActualWidth;}
+        try{await Task.Run(()=>operation(progress,flow.RemoveLocalData));success=true;status.Text=removing?"Ash has been uninstalled.":"Ash is installed.";detail.Text=removing?(flow.RemoveLocalData?"Your local Ash profile has also been removed.":"Your browsing data is unchanged."):"Installation completed successfully.";fill.Width=track.ActualWidth;}
         catch(Exception ex){status.Text=removing?"Uninstall could not finish.":"Setup could not finish.";detail.Text=ex.Message;fill.Background=B("#e58b8b");}
         finally{flow.Finish(success);RefreshActions();}
     }

@@ -19,6 +19,7 @@ OnboardingFlow.Complete(firstRun,appearance,[new Workspace{Name="Work",Icon="bri
 Check(firstRun.OnboardingVersion==1&&firstRun.Appearance.Theme=="Light"&&firstRun.Appearance.GlassEnabled&&firstRun.Appearance.Tint=="#d495a0","completion applies independent appearance settings");
 Check(firstRun.Workspaces.Count==3&&firstRun.Workspaces[0].Id==initialId&&firstRun.ActiveWorkspace==initialId,"first launch adds uniquely named spaces without changing existing selection");
 Check(firstRun.Workspaces[1].Name=="Work"&&firstRun.Workspaces[2].Name=="Study"&&firstRun.Workspaces[2].Tabs.Count==1&&firstRun.Workspaces[2].ActiveTab==firstRun.Workspaces[2].Tabs[0].Id,"new spaces have valid empty tabs and trimmed names");
+Check(firstRun.Workspaces[1].Color=="#d495a0"&&firstRun.Workspaces[1].Icon=="briefcase"&&firstRun.Workspaces[2].Color=="#8eafd2"&&firstRun.Workspaces[2].Icon=="folder","onboarding preserves chosen Space badges");
 Check(OnboardingFlow.ValidSpaceName("  ")==null&&OnboardingFlow.ValidSpaceName(new string('x',41))==null,"invalid space name rejected");
 OnboardingFlow.Complete(firstRun,new BrowserAppearance(),[new Workspace{Name="Extra"}]);
 Check(firstRun.Workspaces.Count==3&&firstRun.Appearance.Theme=="Light","completion is idempotent");
