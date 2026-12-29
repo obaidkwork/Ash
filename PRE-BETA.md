@@ -2,7 +2,7 @@
 
 The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
-## Studio onboarding (0.1.23) — native checks pending
+## Studio onboarding (0.1.23) — initial native smoke passed; remaining cases pending
 
 - Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
 - Finish applies chosen preferences and adds only unique Spaces with empty tabs. Restart shows the browser, not the wizard. Skip setup leaves current settings intact; closing an unfinished first run leaves it available next launch. An upgrade on an existing profile opens normally.
@@ -10,11 +10,27 @@ The project owner approved implementing Studio onboarding before native Windows 
 - External HTTP/HTTPS initial launch bypasses onboarding; open a second link during first-run and verify queued link reaches a normal window when setup closes. Windows Settings opens only by explicit click; never change defaults automatically.
 - Verify both first-launch branded splash transitions, and that closing setup leaves no orphan splash/window or saved completion marker. Check reduced motion, install-launch foreground, and no permanent always-on-top behavior.
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
-- Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Windows visual and functional checks are deferred, not passed.
+- Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
 ## Current published preview
 
-- [v0.1.23](https://github.com/obaidkwork/Ash/releases/tag/v0.1.23) (28a7d1f): accurate onboarding theme previews, anchored tutorial badges, simplified default step and Obaid K. publisher metadata. 347 automated checks passed; Windows x64 setup payload and published SHA-256 `b94f3b2313a078f46fe1262fe9faa8197010c4a83db9c8d9a65b49047cef814d` verified. Native Windows visual checks: **pending**.
+- [v0.1.23](https://github.com/obaidkwork/Ash/releases/tag/v0.1.23) (28a7d1f): accurate onboarding theme previews, anchored tutorial badges, simplified default step and Obaid K. publisher metadata. 347 automated checks passed; Windows x64 setup payload and published SHA-256 `b94f3b2313a078f46fe1262fe9faa8197010c4a83db9c8d9a65b49047cef814d` verified. Native Windows status: **partial smoke passed; restored window placement failed**.
+
+## Native smoke — 2026-12-29
+
+Test environment: Obaid-VM, Windows build 26300.10251 (26H2), x64 installer, WebView2 159.0.4402.78, display DPI 96. Published setup SHA-256 matched before installation; installed executable reported 0.1.23 and company Obaid K. (unsigned). No existing Ash installation or profile was found before setup.
+
+| Case | Result |
+| --- | --- |
+| Clean install | Pass: manual Install shown, correct Program Files destination, owner completed elevated setup, Ash welcome opened. Foreground launch and splash animation timing not observed end-to-end. |
+| Studio walkthrough | Pass: all six screens; dark/light selection; glass changes both theme miniatures; actual gradient without decorative shapes; dark Create Space with name, mint color and design icon; badges 2/3 attached to dock/bar; no redundant Not now; Finish opens browser. |
+| Setup persistence | Pass: custom QA Studio Space and glass styling persisted; normal close/relaunch restored active Space and two tabs without repeating onboarding. |
+| Windows default registration | Pass: explicit button opened Apps → Default apps → Ash Browser; HTTP and HTTPS still assigned to Edge. No default was changed. External links and uninstall cleanup remain untested. |
+| Browsing smoke | Pass: Wikipedia loaded after address entry, GitHub and YouTube public landing pages loaded via shortcut dock, new tab via Ctrl+T, sidebar/Space switch and tab title favicons worked. No sign-in, media playback, popup or extension compatibility claims. |
+| Native update check | Pass: v0.1.23 reported up to date in the in-app GitHub dialog. Real upgrade and in-use installer tests are still pending. |
+| Window placement | **Fail:** first restored browser window had titlebar outside visible screen area; native system maximize made all controls visible, but restoring reproduced the clipped titlebar. Fix fit-to-work-area/restore bounds before public beta. |
+
+Not tested yet: two splash animations, full accessibility and DPI matrix, actual crash recovery, tab sleeping with preserved form state, update installation, default-link dispatch, private isolation, site permissions, download consent and unpacked extension integration. These are not implied by the smoke test.
 
 ## Previous published baseline
 
