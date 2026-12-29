@@ -12,7 +12,9 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Candidate v0.1.26 — non-blocking popup dispatch (native retest pending)
+## Current published preview — v0.1.26 non-blocking popup dispatch (native retest pending)
+
+[v0.1.26](https://github.com/obaidkwork/Ash/releases/tag/v0.1.26), checked source `a60eadf0bf1a8cd539305fd1e86e255635ae2b55`, Windows x64 setup 138,519,150 bytes, SHA-256 `4316af4316ea02a5fb8204576d8665cf11cb0e47e7d7fc61578b2ec9eff8e131` verified against the official published release asset.
 
 The v0.1.25 native upgrade succeeded but both scripted and target-blank popup requests stalled, with no GET to the intended popup. The precise failing runtime operation was not independently instrumented. Remove the native new-window deferral entirely: initialize one never-navigated hidden composition control outside the callback, using the same live window environment/profile. Assign only a ready, same-generation child. A cold user-initiated HTTP(S) request opens an ordinary tab after the callback returns, without claiming opener linkage; a cold blank request is blocked, not emulated. Do not touch a renderer or await UI initialization while the opener is blocked. Clear unused spares on lock, switch, retry or engine failure.
 
