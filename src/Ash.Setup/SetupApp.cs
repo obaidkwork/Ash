@@ -225,7 +225,7 @@ public static class SetupApp
         dynamic shell=Activator.CreateInstance(type)!;dynamic link=shell.CreateShortcut(Shortcut);
         link.TargetPath=Path.Combine(InstallDir,"Ash.exe");link.WorkingDirectory=ProgramFiles;link.IconLocation=Path.Combine(InstallDir,"Ash.exe")+",0";link.Description="Ash Browser";link.Save();
         using var key=Registry.LocalMachine.CreateSubKey(RegistryPath,true);
-        key.SetValue("DisplayName","Ash Browser");key.SetValue("DisplayVersion",Version);key.SetValue("Publisher","Ash");key.SetValue("DisplayIcon",Path.Combine(InstallDir,"Ash.exe"));key.SetValue("InstallLocation",InstallDir);key.SetValue("UninstallString","\""+Path.Combine(InstallDir,"Ash-Uninstall.exe")+"\"");key.SetValue("NoModify",1,RegistryValueKind.DWord);key.SetValue("NoRepair",1,RegistryValueKind.DWord);
+        key.SetValue("DisplayName","Ash Browser");key.SetValue("DisplayVersion",Version);key.SetValue("Publisher","Obaid K.");key.SetValue("DisplayIcon",Path.Combine(InstallDir,"Ash.exe"));key.SetValue("InstallLocation",InstallDir);key.SetValue("UninstallString","\""+Path.Combine(InstallDir,"Ash-Uninstall.exe")+"\"");key.SetValue("NoModify",1,RegistryValueKind.DWord);key.SetValue("NoRepair",1,RegistryValueKind.DWord);
     }
     static void Uninstall(IProgress<(double Value,string Text)> progress)
     {

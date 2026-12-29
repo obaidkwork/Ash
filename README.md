@@ -49,6 +49,7 @@ This remains an **unsigned developer preview**, not a public beta or production 
 - Studio onboarding theme cards now display Ash’s actual new-tab gradient or selected wallpaper, with no decorative shapes. Dark, Light, tint and live glass previews remain interactive.
 - Tutorial badges 2 and 3 attach directly to the shortcut dock and floating navigation bar edges, keeping their positions aligned when the preview scales.
 - Simplified the optional default-browser step to one centered Open Windows settings button; Next continues without changing defaults.
+- Windows Installed Apps publisher and executable company metadata now identify Obaid K.; the preview remains unsigned.
 
 ## What’s new in 0.1.22
 
