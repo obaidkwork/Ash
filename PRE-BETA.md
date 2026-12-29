@@ -54,7 +54,7 @@ From the repository, serve `tests/fixtures/compat/site` with `python -m http.ser
 
 ## Privacy/security — source review complete, native verification pending
 
-Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. The next preview adds a consent gate, bounded private cleanup retry and neutral connection icon. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned.
+Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. Version 0.1.20 implemented a consent gate, bounded private cleanup retry and neutral connection icon; native validation of these changes remains pending. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned. The Obaid K. publisher name in Installed Apps and executable metadata does not establish a verified code-signing identity.
 
 ## Windows default-browser integration — implementation completed; native validation pending
 
@@ -68,3 +68,4 @@ Source review identified automatic foreground downloads without consent, cleanup
 - Keep developer preview label; link the latest verified installer and checksum, system requirements, privacy, security and support.
 - Retain real screenshots, approved appearance interactions, third-party notices and truthful limitations. Validate mobile/desktop links and interactive controls after deployment.
 - Studio onboarding is implemented before native checks at the project owner’s request. Record native test results during the beta; request approval before promoting a developer preview.
+- For tester feedback, use support@getash.app. Include the Ash version, Windows build, WebView2 version, display scale, exact action, expected and observed behavior, and an optional redacted screenshot. Do not send credentials, profile or session files, or screenshots of private tabs.
