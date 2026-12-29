@@ -12,7 +12,13 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.25 popup lifecycle remediation (native retest failed)
+## Candidate v0.1.26 — non-blocking popup dispatch (native retest pending)
+
+The v0.1.25 native upgrade succeeded but both scripted and target-blank popup requests stalled, with no GET to the intended popup. The precise failing runtime operation was not independently instrumented. Remove the native new-window deferral entirely: initialize one never-navigated hidden composition control outside the callback, using the same live window environment/profile. Assign only a ready, same-generation child. A cold user-initiated HTTP(S) request opens an ordinary tab after the callback returns, without claiming opener linkage; a cold blank request is blocked, not emulated. Do not touch a renderer or await UI initialization while the opener is blocked. Clear unused spares on lock, switch, retry or engine failure.
+
+Native test: verify ordinary link and direct scripted popup both load without an unresponsive renderer, then verify opener messaging and tab-scoped close when the spare is ready. Repeat rapid requests while the spare is cold (links still open; blank does not create a ghost), direct blank-then-HTTP after warmup, blocked schemes/background requests, private isolation, user close and lock/switch races. Confirm at most one hidden spare and its resource cost. 394 automated checks; cross-target build does not prove native behavior. Not a beta.
+
+## Previous published preview — v0.1.25 popup lifecycle remediation (native retest failed)
 
 [v0.1.25](https://github.com/obaidkwork/Ash/releases/tag/v0.1.25), source commit `b013071afe91c18f628243c44908870c1958d9fd`, Windows x64 setup 138,516,590 bytes and SHA-256 `d5021a2f5da5b1df8fb54cedac5a19f18607def1330083d2263f582060656a4a`, verified against the published release asset.
 

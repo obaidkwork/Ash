@@ -44,6 +44,12 @@ public sealed partial class MainWindow : Window
     // Native popup links belong to a live WebView, never a restored session tab.
     readonly Dictionary<Guid,Guid> popupParents=new();
     readonly HashSet<Guid> pendingPopups=new();
+    // One never-navigated, noninteractive child per browsing window. Prepare it
+    // while no native popup request is outstanding (not in a renderer deferral).
+    BrowserTab? popupSpare;
+    CoreWebView2? popupSpareCore;
+    Task<CoreWebView2Environment>? popupSpareGeneration;
+    bool popupWarmQueued;
     readonly Dictionary<Guid,ImageSource> favicons=new(); readonly HashSet<Guid> secureNavigations=new(); readonly Dictionary<Guid,string> errors=new();
     CoreWebView2Environment? environment; Task<CoreWebView2Environment>? environmentTask;
     readonly Grid content=new(), pageViews=new(), side=new(); readonly ColumnDefinition sideColumn=new(){Width=GridLength.Auto};
@@ -585,7 +591,7 @@ public sealed partial class MainWindow : Window
         // Keep the actual WebView instances, history, scroll, forms and media alive.
         // This Space still owns the current window. Its pages are hidden and cannot
         // receive interaction until PIN verification; switching/closing still disposes.
-        DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;
+        DismissMenu();lockOverlay.CaptureBackground(chromeRoot);lockedSpace=true;DiscardPopupSpare();
         chromeRoot.IsHitTestVisible=false;chromeRoot.IsEnabled=false;chromeRoot.Visibility=Visibility.Hidden;
         tabPreviews.Clear();HideTabPreview();ConcealLockedViews();RefreshDownloadBadge();
         BuildSidebar();RefreshChrome(true);RefreshMemoryTargets();Save();
@@ -611,7 +617,7 @@ public sealed partial class MainWindow : Window
     {
         bool interactive=SpaceLaunch.CanInteract(Work.ActiveTab,id,lockedSpace,closing);
         if(interactive&&view.CoreWebView2 is CoreWebView2 waking) WakeTab(id,waking);
-        view.Visibility=interactive?Visibility.Visible:Visibility.Collapsed;
+        view.Visibility=interactive?Visibility.Visible:pendingPopups.Contains(id)&&!lockedSpace?Visibility.Hidden:Visibility.Collapsed;
         if(view.CoreWebView2 is CoreWebView2 core)
             try{
                 core.Settings.AreDefaultScriptDialogsEnabled=interactive;
@@ -620,7 +626,7 @@ public sealed partial class MainWindow : Window
     }
     void UnloadViews()
     {
-        tabRenderTimer?.Stop();ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();pendingPopups.Clear();popupParents.Clear();navigationActivity.Clear();loadTrace.Reset();
+        tabRenderTimer?.Stop();ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;popupWarmQueued=false;pendingPopups.Clear();popupParents.Clear();navigationActivity.Clear();loadTrace.Reset();
         foreach(var view in views.Values.ToArray())DisposeView(view);
         views.Clear();favicons.Clear();secureNavigations.Clear();errors.Clear();RefreshDownloadBadge();
     }
@@ -636,7 +642,7 @@ public sealed partial class MainWindow : Window
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
     void CloseTab(BrowserTab tab,Guid? preferredTab=null){if(lockedSpace||closing)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);popupParents.Remove(tab.Id);pendingPopups.Remove(tab.Id);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=(w.Tabs.FirstOrDefault(t=>t.Id==preferredTab)??w.Tabs[Math.Min(idx,w.Tabs.Count-1)]).Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
-    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||pendingPopups.Contains(tab.Id)||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)SetViewVisibility(pair.Key,pair.Value);RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);}
+    async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||pendingPopups.Contains(tab.Id)||!Work.Tabs.Contains(tab))return;DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)SetViewVisibility(pair.Key,pair.Value);RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);if(!closing&&!lockedSpace&&Work.ActiveTab==tab.Id&&views.TryGetValue(tab.Id,out var selected)&&selected.CoreWebView2 is CoreWebView2 ready)QueuePopupWarm(tab,ready);}
     async Task EnsureView(BrowserTab tab)
     {
         if(!Exists(tab))return;
@@ -659,7 +665,7 @@ public sealed partial class MainWindow : Window
                 environment=targetEnvironment=await environmentTask;
             }
             if(!Exists(tab)||epoch!=viewEpoch)return;
-            view=new WebView2CompositionControl{Visibility=SpaceLaunch.IsViewVisible(Work.ActiveTab,tab.Id,lockedSpace)?Visibility.Visible:Visibility.Collapsed};views[tab.Id]=view;pageViews.Children.Add(view);
+            view=new WebView2CompositionControl{Visibility=popupOpener!=null?Visibility.Hidden:SpaceLaunch.IsViewVisible(Work.ActiveTab,tab.Id,lockedSpace)?Visibility.Visible:Visibility.Collapsed};views[tab.Id]=view;pageViews.Children.Add(view);
             var options=targetEnvironment.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=isPrivate;
             if(popupOpener!=null)options.ProfileName=popupOpener.Profile.ProfileName;
             await view.EnsureCoreWebView2Async(targetEnvironment,options);if(!OwnsLiveView(tab)||epoch!=viewEpoch||!views.TryGetValue(tab.Id,out var registered)||registered!=view)return;
@@ -711,7 +717,7 @@ public sealed partial class MainWindow : Window
             core.SourceChanged+=(_,e)=>{if(Current()&&Address.IsWeb(core.Source)){tab.Url=core.Source;if(!e.IsNewDocument)BrowsingHistory.Record(state.History,space,tab.Url,core.DocumentTitle,DateTimeOffset.UtcNow,isPrivate);if(!lockedSpace&&Active.Id==tab.Id)RefreshAddress();QueueSave();}};
             core.DocumentTitleChanged+=(_,_)=>{if(!Current())return;var title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);if(tab.Title==title)return;tab.Title=title;if(!isPrivate)BrowsingHistory.UpdateTitle(state.History,space,tab.Url,tab.Title);if(!lockedSpace){QueueTabRender();if(Active.Id==tab.Id)RefreshTitle();}QueueSave();};
             core.HistoryChanged+=(_,_)=>{if(Current()&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
-            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(!navigationActivity.Complete(tab.Id,e.NavigationId))return;if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();if(e.IsSuccess&&!lockedSpace){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id&&sidebarOpen)_ = CaptureTabPreview(tab);}};
+            core.NavigationCompleted+=(_,e)=>{if(!Current())return;if(!navigationActivity.Complete(tab.Id,e.NavigationId))return;if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);if(Address.IsWeb(core.Source))tab.Url=core.Source;if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){tab.Title="Page unavailable";}else if(e.IsSuccess){if(Uri.TryCreate(core.Source,UriKind.Absolute,out var uri)&&uri.Scheme=="https")secureNavigations.Add(tab.Id);else secureNavigations.Remove(tab.Id);tab.Title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);errors.Remove(tab.Id);BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);}if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();if(e.IsSuccess&&!lockedSpace){_ = CaptureFavicon(tab,core,view,epoch);if(Active.Id==tab.Id){if(sidebarOpen)_ = CaptureTabPreview(tab);QueuePopupWarm(tab,core);}}};
             core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
             core.NewWindowRequested+=(_,e)=>RequestPopup(tab,core,e,Current);
             // MainWindow.Closing cancels the SDK's synchronous host close.
@@ -733,77 +739,129 @@ public sealed partial class MainWindow : Window
                 // A sandboxed subframe or helper failure does not invalidate the whole tab.
                 var kind=failure.ProcessFailedKind;
                 if(kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive))return;
+                if(pendingPopups.Contains(tab.Id))
+                {
+                    Dispatcher.BeginInvoke(new Action(()=>{if(popupSpare==tab)DiscardPopupSpare();}));
+                    return;
+                }
                 if(!Current())return;
                 Dispatcher.BeginInvoke(new Action(()=>{
                     if(!Current())return;
                     navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);secureNavigations.Remove(tab.Id);tabPreviews.Remove(tab.Id);
                     errors[tab.Id]="The webpage process stopped. Select Try again to reload it.";
-                    if(kind==CoreWebView2ProcessFailedKind.BrowserProcessExited){environmentTask=null;environment=null;}
+                    if(kind==CoreWebView2ProcessFailedKind.BrowserProcessExited){DiscardPopupSpare();environmentTask=null;environment=null;}
                     if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
                 }));
             };
             // NewWindow must receive a fresh, never-navigated WebView. Navigation
-            // is performed by the engine when the opener's deferral completes.
+            // is performed by the engine after native NewWindow assignment.
             if(popupOpener==null&&Address.IsWeb(tab.Url))core.Navigate(tab.Url);
             if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);
         }
         catch(Exception ex){if(!OwnsLiveView(tab)||epoch!=viewEpoch)return;if(view!=null&&views.TryGetValue(tab.Id,out var current)&&ReferenceEquals(current,view)){views.Remove(tab.Id);DisposeView(view);}if(popupOpener==null)environmentTask=null;navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);RefreshMemoryTargets();errors[tab.Id]="Unable to start the browser engine. Check that Microsoft Edge WebView2 Runtime is installed.\n\n"+ex.Message;if(!lockedSpace&&Active.Id==tab.Id)RefreshChrome(false);}
     }
-    void RequestPopup(BrowserTab opener,CoreWebView2 core,CoreWebView2NewWindowRequestedEventArgs request,Func<bool> current)
+    void DiscardPopupSpare()
     {
-        bool CanOpen()=>PopupPolicy.CanOpen(request.Uri,request.IsUserInitiated,current(),Work.ActiveTab==opener.Id,lockedSpace,closing);
-        if(!CanOpen()){request.Handled=true;return;}
-        var deferral=request.GetDeferral();
+        var child=popupSpare;
+        popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;
+        if(child==null)return;
+        pendingPopups.Remove(child.Id);
+        if(views.Remove(child.Id,out var abandoned))DisposeView(abandoned);
+        navigationActivity.Forget(child.Id);ForgetMemoryTarget(child.Id);
+        favicons.Remove(child.Id);secureNavigations.Remove(child.Id);errors.Remove(child.Id);tabPreviews.Remove(child.Id);
+    }
+
+    void QueuePopupWarm(BrowserTab opener,CoreWebView2 core)
+    {
+        if(popupWarmQueued||closing||lockedSpace||environmentTask==null||
+            (popupSpare!=null&&ReferenceEquals(popupSpareGeneration,environmentTask)))return;
         var epoch=viewEpoch;var workspace=Work;
-        // Take the deferral before returning from the WebView callback; WPF
-        // creates the child asynchronously, with no nested modal dispatcher.
-        Dispatcher.BeginInvoke(new Action(async ()=>
+        popupWarmQueued=true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(async ()=>
         {
-            BrowserTab? child=null;bool assigned=false;
+            // Never clear a newer Space's queue flag after a switch.
+            if(epoch!=viewEpoch||!ReferenceEquals(Work,workspace))return;
+            popupWarmQueued=false;
+            if(closing||lockedSpace||Work.ActiveTab!=opener.Id||!OwnsLiveView(opener)||
+                !views.TryGetValue(opener.Id,out var parent)||!ReferenceEquals(parent.CoreWebView2,core)||
+                errors.ContainsKey(opener.Id)||environmentTask==null)return;
+            if(popupSpare!=null&&ReferenceEquals(popupSpareGeneration,environmentTask))return;
+            DiscardPopupSpare();
+            var generation=environmentTask;
+            var child=new BrowserTab{Url="about:blank",Title="Loading…"};
+            popupSpare=child;popupSpareGeneration=generation;pendingPopups.Add(child.Id);
             try
             {
-                if(!CanOpen()||epoch!=viewEpoch||!ReferenceEquals(Work,workspace))return;
-                child=new BrowserTab{Url=PopupPolicy.InitialUrl(request.Uri),Title="Loading…"};
-                pendingPopups.Add(child.Id);
+                // Hidden, not Collapsed: the WPF composition control needs layout
+                // before initialization. It has no Source, is never navigated and
+                // cannot be focused, persisted, slept, downloaded from or used.
                 await CreateView(child,epoch,core);
-                // Revalidate after awaiting: a switched/locked Space, closed
-                // opener, or selection change must never gain a new popup.
-                if(!CanOpen()||epoch!=viewEpoch||!ReferenceEquals(Work,workspace)||
-                    !pendingPopups.Contains(child.Id)||errors.ContainsKey(child.Id)||
+                if(popupSpare!=child)return;
+                if(epoch!=viewEpoch||closing||lockedSpace||!ReferenceEquals(Work,workspace)||
+                    !ReferenceEquals(environmentTask,generation)||errors.ContainsKey(child.Id)||
                     !views.TryGetValue(child.Id,out var view)||view.CoreWebView2 is not CoreWebView2 target)
-                    return;
-                request.NewWindow=target;
-                assigned=true;
-                // Only now expose/persist the popup. A user closing or
-                // switching the opener during initialization leaves no ghost tab.
+                {DiscardPopupSpare();return;}
+                popupSpareCore=target;
+            }
+            catch(Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+                if(popupSpare==child)DiscardPopupSpare();
+            }
+        }));
+    }
+
+    void RequestPopup(BrowserTab opener,CoreWebView2 core,CoreWebView2NewWindowRequestedEventArgs request,Func<bool> current)
+    {
+        var uri=request.Uri;var epoch=viewEpoch;var workspace=Work;
+        // All validation here is in-memory. In particular do not call
+        // EnsureCoreWebView2Async, change profile settings, capture previews,
+        // await a deferral, or navigate while the opener's script is blocked.
+        var child=popupSpare;var target=popupSpareCore;
+        bool ready=child!=null&&target!=null&&environmentTask!=null&&
+            ReferenceEquals(popupSpareGeneration,environmentTask)&&pendingPopups.Contains(child.Id)&&
+            views.ContainsKey(child.Id)&&!errors.ContainsKey(child.Id);
+        var route=PopupPolicy.Route(uri,request.IsUserInitiated,current(),Work.ActiveTab==opener.Id,lockedSpace,closing,ready);
+        if(route==PopupRoute.Native)
+        {
+            try{request.NewWindow=target!;}
+            catch(Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+                request.Handled=true;
+                // Dispose a rejected target outside the event, never during it.
+                popupSpareCore=null;
+                Dispatcher.BeginInvoke(new Action(()=>{if(popupSpare==child)DiscardPopupSpare();}));
+                route=PopupPolicy.Route(uri,true,current(),Work.ActiveTab==opener.Id,lockedSpace,closing,false);
+            }
+            if(route==PopupRoute.Native)
+            {
+                // Only the engine-assigned child can establish an opener.
+                // Commit membership before returning, but defer UI/engine work.
+                child!.Url=PopupPolicy.InitialUrl(uri);
                 workspace.Tabs.Insert(workspace.Tabs.IndexOf(opener)+1,child);
                 pendingPopups.Remove(child.Id);popupParents[child.Id]=opener.Id;
-                await SelectTab(child);
-            }
-            catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
-            finally
-            {
-                try
+                popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;
+                Dispatcher.BeginInvoke(new Action(async ()=>
                 {
-                    if(!assigned)
-                    {
-                        request.Handled=true;
-                        if(child!=null)
-                        {
-                            if(epoch==viewEpoch&&ReferenceEquals(Work,workspace))
-                            {
-                                pendingPopups.Remove(child.Id);popupParents.Remove(child.Id);
-                                if(views.Remove(child.Id,out var abandoned))DisposeView(abandoned);
-                                navigationActivity.Forget(child.Id);ForgetMemoryTarget(child.Id);
-                                favicons.Remove(child.Id);secureNavigations.Remove(child.Id);errors.Remove(child.Id);tabPreviews.Remove(child.Id);
-                                if(!lockedSpace&&!closing){RefreshChrome(false);RefreshMemoryTargets();}
-                            }
-                            if(!closing)QueueSave();
-                        }
-                    }
-                }
-                catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
-                finally{try{deferral.Complete();}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}}
+                    if(epoch!=viewEpoch||closing||lockedSpace||!ReferenceEquals(Work,workspace)||!workspace.Tabs.Contains(child))return;
+                    if(Work.ActiveTab==opener.Id)await SelectTab(child);
+                    else {RenderTabs();QueueSave();RefreshMemoryTargets();}
+                }));
+                return;
+            }
+        }
+        request.Handled=true;
+        if(route!=PopupRoute.OrdinaryTab)return;
+        // Immediate, bounded fallback for a cold or failed spare. This does
+        // not claim a native opener relationship, but normal web links work.
+        Dispatcher.BeginInvoke(new Action(async ()=>
+        {
+            if(epoch==viewEpoch&&!closing&&!lockedSpace&&ReferenceEquals(Work,workspace)&&
+                current()&&Work.ActiveTab==opener.Id&&Address.IsWeb(uri))
+            {
+                await AddTab(uri);
+                if(current())QueuePopupWarm(opener,core);
             }
         }));
     }
@@ -847,7 +905,7 @@ public sealed partial class MainWindow : Window
         if(initializing.TryGetValue(tab.Id,out var ongoing))await ongoing;
         if(!Exists(tab)||epoch!=viewEpoch)return;
         popupParents.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}
-        environmentTask=null;
+        DiscardPopupSpare();environmentTask=null;environment=null;
         favicons.Remove(tab.Id);
         if(Active.Id==tab.Id)RefreshChrome(false);
         await EnsureView(tab);

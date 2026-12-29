@@ -85,6 +85,19 @@ Check(!PopupPolicy.CanOpen("https://example.org",true,true,true,true,false),"loc
 Check(!PopupPolicy.CanOpen("https://example.org",true,true,true,false,true),"closing window popup blocked");
 foreach(var invalid in new[]{"file:///C:/test.txt","javascript:alert(1)","data:text/html,hi","about:settings","about:blank#fake","https://user:pass@example.org","https://example.org/\n","ms-settings:"})
     Check(!PopupPolicy.CanOpen(invalid,true,true,true,false,false)&&!PopupPolicy.CanNavigate(invalid,true),"unsafe popup URL blocked: "+invalid);
+Check(PopupPolicy.Route("https://example.org/",true,true,true,false,false,true)==PopupRoute.Native,"warm web popup assigns fresh engine child");
+Check(PopupPolicy.Route("https://example.org/",true,true,true,false,false,false)==PopupRoute.OrdinaryTab,"cold web popup falls back without waiting for renderer");
+Check(PopupPolicy.Route("http://localhost:8765/popup.html",true,true,true,false,false,false)==PopupRoute.OrdinaryTab,"cold local target link remains usable");
+Check(PopupPolicy.Route("about:blank",true,true,true,false,false,true)==PopupRoute.Native,"warm exact blank preserves native opener");
+Check(PopupPolicy.Route("about:blank",true,true,true,false,false,false)==PopupRoute.Block,"cold blank does not create disconnected fake popup");
+Check(PopupPolicy.Route("",true,true,true,false,false,false)==PopupRoute.Block,"cold empty target does not create ghost tab");
+Check(PopupPolicy.Route("https://example.org/",false,true,true,false,false,true)==PopupRoute.Block,"warm spare not available to unsolicited popup");
+Check(PopupPolicy.Route("https://example.org/",true,false,true,false,false,false)==PopupRoute.Block,"stale opener cannot use fallback");
+Check(PopupPolicy.Route("https://example.org/",true,true,false,false,false,true)==PopupRoute.Block,"background opener cannot consume warm spare");
+Check(PopupPolicy.Route("https://example.org/",true,true,true,true,false,false)==PopupRoute.Block,"locked Space cannot open fallback");
+Check(PopupPolicy.Route("https://example.org/",true,true,true,false,true,true)==PopupRoute.Block,"closing Space cannot consume spare");
+Check(PopupPolicy.Route("data:text/html,hello",true,true,true,false,false,true)==PopupRoute.Block,"unsafe request cannot consume spare");
+Check(PopupPolicy.Route("https://user:pass@example.org",true,true,true,false,false,false)==PopupRoute.Block,"credential URL cannot use fallback");
 Check(PopupPolicy.CanNavigate("about:blank",true)&&!PopupPolicy.CanNavigate("about:blank",false)&&!Address.IsWeb("about:blank"),"blank initialization does not extend ordinary address allowlist");
 Check(PopupPolicy.CanNavigate("https://example.org/callback",false),"web callback navigation remains allowed");
 Check(PopupPolicy.CanClose(true,false,false,true),"live unlocked native popup may close its own tab");

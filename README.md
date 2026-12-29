@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.25
+# Ash — developer preview 0.1.26
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -38,15 +38,22 @@ The original approved concept images are retained in [design/](design/).
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. By default it preserves your local browsing data. Select **Delete all Ash files, including my local data** to also permanently remove the interactive Windows user’s Ash profile (history, cookies, saved passwords, Spaces and preferences). Downloads saved outside the profile and other users’ profiles are not removed.
 
-This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener; v0.1.25 addresses that defect and requires native retesting.
+This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener in v0.1.24. Native v0.1.25 testing then found stalls on new-window requests. v0.1.26 removes controller initialization from the native callback and requires native retesting.
 
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
 
+## What’s new in 0.1.26
+
+- Prepare at most one hidden, never-navigated popup WebView2 in the active window’s profile outside native new-window callbacks. Assign it synchronously when ready; do not wait for controller creation or UI work while the opener is blocked.
+- If the spare is unavailable, a user-initiated HTTP(S) request opens an ordinary tab after the callback returns. A cold blank target is blocked rather than pretending to have a native opener. Native opener/closure and the fallback remain subject to Windows testing.
+- Prevent stale or background requests from consuming a spare; discard it on lock, Space switch, process failure or retry. Continue blocking non-web requests, and keep normal/private browsing storage separate.
+- Preserve the current interface. 394 automated checks; native Windows popup retest required.
+
 ## What’s new in 0.1.25
 
-- User-initiated web popups use a fresh WebView2 child tab in the opener's current browser profile, preserving native opener messaging. Scripted closure is scoped to a live popup tab and returns to the opener when possible.
+- The v0.1.25 candidate attempted to use a fresh WebView2 child tab in the opener's current browser profile, preserving native opener messaging. Scripted closure is scoped to a live popup tab and returns to the opener when possible.
 - Exact initial blank popup documents are permitted for subsequent HTTP(S) navigation; other non-web schemes, unsolicited popups, and stale/background/locked requests remain blocked. Neither popup nor opener is auto-suspended while linked.
 - The SDK's automatic host-window closure is intercepted without changing ordinary window close behavior. Expanded local-only popup test fixture and 381 automated checks. Native popup, private window and normal window closure retest is required; real identity providers may still reject embedded browsers.
 
