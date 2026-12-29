@@ -38,7 +38,7 @@ The original approved concept images are retained in [design/](design/).
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. By default it preserves your local browsing data. Select **Delete all Ash files, including my local data** to also permanently remove the interactive Windows user’s Ash profile (history, cookies, saved passwords, Spaces and preferences). Downloads saved outside the profile and other users’ profiles are not removed.
 
-This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener in v0.1.24. Native v0.1.25 testing then found stalls on new-window requests. v0.1.26 removes controller initialization from the native callback and requires native retesting.
+This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener in v0.1.24. Native v0.1.25 testing then found stalls on new-window requests. v0.1.26 removes controller initialization from the native callback and passed the core Windows loopback popup retest (opener messaging, child-only close, ordinary links and private-window isolation). Cold-target races and real identity-provider flows remain unverified.
 
 ## Pre-beta status
 
@@ -47,9 +47,9 @@ This remains an **unsigned developer preview**, not a public beta or production 
 ## What’s new in 0.1.26
 
 - Prepare at most one hidden, never-navigated popup WebView2 in the active window’s profile outside native new-window callbacks. Assign it synchronously when ready; do not wait for controller creation or UI work while the opener is blocked.
-- If the spare is unavailable, a user-initiated HTTP(S) request opens an ordinary tab after the callback returns. A cold blank target is blocked rather than pretending to have a native opener. Native opener/closure and the fallback remain subject to Windows testing.
+- If the spare is unavailable, a user-initiated HTTP(S) request opens an ordinary tab after the callback returns. A cold blank target is blocked rather than pretending to have a native opener. Native opener/closure passed the Windows loopback regression; the cold-target fallback still requires targeted native testing.
 - Prevent stale or background requests from consuming a spare; discard it on lock, Space switch, process failure or retry. Continue blocking non-web requests, and keep normal/private browsing storage separate.
-- Preserve the current interface. 394 automated checks; native Windows popup retest required.
+- Preserve the current interface. 394 automated checks; core native Windows popup retest passed. See PRE-BETA.md for outstanding compatibility checks.
 
 ## What’s new in 0.1.25
 
