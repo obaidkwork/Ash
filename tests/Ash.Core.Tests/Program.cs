@@ -7,6 +7,7 @@ int count=0;
 void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);Console.WriteLine("PASS "+test);count++;}
 UninstallWorkerTests.Run(Check);
 BackgroundMemoryBudgetTests.Run(Check);
+StabilityChecks.Run(Check);
 Check(Address.Interpret("example.org")=="https://example.org/","bare domain");
 Check(Address.Interpret("https://example.org/a?q=abc")=="https://example.org/a?q=abc","HTTPS URL");
 Check(Address.Interpret("http://localhost:8000/")=="http://localhost:8000/","local web URL");
@@ -330,7 +331,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,14),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,15),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

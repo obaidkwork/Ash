@@ -84,6 +84,7 @@ public static class SpaceLaunch
     public static bool OwnsLiveView(Workspace space,BrowserTab tab,bool closing)=>!closing&&space.Tabs.Contains(tab);
     public static bool CanStartView(Workspace space,BrowserTab tab,bool closing,bool locked)=>!locked&&OwnsLiveView(space,tab,closing);
     public static bool IsViewVisible(Guid selected,Guid tab,bool locked)=>!locked&&selected==tab;
+    public static bool CanInteract(Guid selected,Guid tab,bool locked,bool closing)=>!closing&&IsViewVisible(selected,tab,locked);
 
     // A Space only holds active WebViews while attached to a window; automatic pins
     // load when that Space is opened (including the selected Space at browser startup).

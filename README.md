@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.15
+# Ash — developer preview 0.1.16
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -39,6 +39,14 @@ The original approved concept images are retained in [design/](design/).
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.16
+
+- One shared session autosave across normal windows: coalesces busy navigation/title events with a two-second maximum delay; identical snapshots skip disk flush and preserve the last good backup. Changes still write atomically, and closing flushes the normal session immediately.
+- Background page events coalesce sidebar refreshes while direct user actions remain immediate. Repeated identical titles are ignored; page previews are not captured on every successful navigation with the sidebar closed. Existing background-memory hints and live tab/Space lock retention remain intact.
+- Native WebView cleanup now tolerates disposal failures without preventing tab or Space closure. Hidden, locked, stale and closing views cannot summon HTTP authentication prompts; default JavaScript/context dialogs are enabled only for the active unlocked view. Existing navigation, external URI and permission restrictions remain unchanged.
+- Download operations release their native event subscriptions on completion, interruption or invalid handles; closing a private window also releases its subscriptions before temporary-profile cleanup. No private metadata is written to the normal session.
+- 259 cross-platform tests passed; Windows x64 setup and uninstaller are cross-built. Native Windows installer, browsing, privacy and performance testing remain necessary; see [the stability smoke checklist](scripts/WINDOWS-SMOKE.md#stability-and-performance-0116).
 
 ## What’s new in 0.1.15
 

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Security.Cryptography;
 
 namespace Ash;
 
@@ -169,9 +170,14 @@ public class StateStore(string directory)
     public string BackupPath => PathName + ".bak";
     public bool LoadFailed { get; private set; }
     public bool RecoveredFromBackup { get; private set; }
+    static readonly JsonSerializerOptions WriteOptions=new(){WriteIndented=true};
+    byte[]? lastDigest;
+    long lastLength;
+    DateTime lastWriteUtc;
 
     public BrowserState Load()
     {
+        lastDigest=null;
         LoadFailed = false;
         RecoveredFromBackup = false;
         if (File.Exists(PathName))
@@ -202,16 +208,24 @@ public class StateStore(string directory)
         return state;
     }
 
-    public void Save(BrowserState state)
+    // True means a fresh snapshot reached disk. No-op events must not
+    // rotate the previous good backup or trigger another synchronous flush.
+    public bool Save(BrowserState state)
     {
         Directory.CreateDirectory(directory);
+        var payload=JsonSerializer.SerializeToUtf8Bytes(state,WriteOptions);
+        var digest=SHA256.HashData(payload);
+        var existing=new FileInfo(PathName);
+        if(!LoadFailed&&!RecoveredFromBackup&&lastDigest!=null&&
+            existing.Exists&&existing.Length==lastLength&&existing.LastWriteTimeUtc==lastWriteUtc&&
+            digest.AsSpan().SequenceEqual(lastDigest))return false;
         var temp = PathName + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
             // Write and flush a complete new snapshot before replacing anything.
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, state, new JsonSerializerOptions { WriteIndented = true });
+                stream.Write(payload);
                 stream.Flush(flushToDisk: true);
             }
             if (File.Exists(PathName))
@@ -229,6 +243,9 @@ public class StateStore(string directory)
             else File.Move(temp, PathName);
             LoadFailed = false;
             RecoveredFromBackup = false;
+            var saved=new FileInfo(PathName);
+            lastDigest=digest;lastLength=saved.Length;lastWriteUtc=saved.LastWriteTimeUtc;
+            return true;
         }
         finally
         {

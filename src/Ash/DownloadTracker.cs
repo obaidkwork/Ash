@@ -3,14 +3,14 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Ash;
 
-internal sealed class DownloadTracker(BrowserState state)
+internal sealed class DownloadTracker(BrowserState state):IDisposable
 {
     readonly Dictionary<Guid,CoreWebView2DownloadOperation> running=[];
+    readonly Dictionary<Guid,Action> unsubscribe=[];
     public event Action? Changed;
     public void Track(Guid space,CoreWebView2DownloadOperation operation)
     {
-        var d=new DownloadRecord{SpaceId=space,FilePath=operation.ResultFilePath??"",
-            FileName=Path.GetFileName(operation.ResultFilePath)??"Download",Started=DateTimeOffset.UtcNow,Phase=DownloadPhase.Downloading};
+        var d=new DownloadRecord{SpaceId=space,FileName="Download",Started=DateTimeOffset.UtcNow,Phase=DownloadPhase.Downloading};
         state.DownloadHistory.Insert(0,d);running[d.Id]=operation;
         void Update(object? _,object e)
         {
@@ -28,10 +28,15 @@ internal sealed class DownloadTracker(BrowserState state)
                 };
             }catch(InvalidOperationException){d.Phase=DownloadPhase.Interrupted;}
             catch(System.Runtime.InteropServices.COMException){d.Phase=DownloadPhase.Interrupted;}
-            if(d.Phase!=DownloadPhase.Downloading){running.Remove(d.Id);operation.StateChanged-=Update;}
+            if(d.Phase!=DownloadPhase.Downloading)Forget(d.Id);
             Changed?.Invoke();
         }
-        operation.StateChanged+=Update;Update(null,EventArgs.Empty);
+        try{
+            operation.StateChanged+=Update;
+            unsubscribe[d.Id]=()=>operation.StateChanged-=Update;
+            Update(null,EventArgs.Empty);
+        }catch(InvalidOperationException){MarkUnavailable(d);}
+        catch(System.Runtime.InteropServices.COMException){MarkUnavailable(d);}
     }
     public bool CanCancel(DownloadRecord d)=>d.Phase==DownloadPhase.Downloading&&running.ContainsKey(d.Id);
     public void Cancel(DownloadRecord d)
@@ -41,7 +46,20 @@ internal sealed class DownloadTracker(BrowserState state)
         catch(InvalidOperationException){MarkUnavailable(d);}
         catch(System.Runtime.InteropServices.COMException){MarkUnavailable(d);}
     }
-    void MarkUnavailable(DownloadRecord d){running.Remove(d.Id);d.Phase=DownloadPhase.Interrupted;Changed?.Invoke();}
+    void Forget(Guid id)
+    {
+        running.Remove(id);
+        if(unsubscribe.Remove(id,out var detach))
+            try{detach();}catch(InvalidOperationException){}catch(System.Runtime.InteropServices.COMException){}
+    }
+    void MarkUnavailable(DownloadRecord d){Forget(d.Id);d.Phase=DownloadPhase.Interrupted;Changed?.Invoke();}
+    public void Dispose()
+    {
+        // Used for private windows; release native event callbacks and handles
+        // before deleting the isolated profile. Never persist private metadata.
+        foreach(var id in running.Keys.ToArray())Forget(id);
+        Changed=null;
+    }
     public string Status(DownloadRecord d)
     {
         if(CanCancel(d)&&running.TryGetValue(d.Id,out var op))

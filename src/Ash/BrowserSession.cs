@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 
 namespace Ash;
@@ -12,9 +13,14 @@ internal sealed class BrowserSession
     public DownloadTracker Downloads {get;}
     readonly List<MainWindow> windows=[];
     readonly Dictionary<Guid,PinAttempts> pinAttempts=[];
+    readonly SessionSavePolicy savePolicy=new();
+    readonly DispatcherTimer saveTimer=new(DispatcherPriority.Background);
+    Window? saveOwner;
+    bool saveFailed;
     public BrowserSession(string directory)
     {
         Directory=directory;Store=new StateStore(directory);State=Store.Load();Downloads=new DownloadTracker(State);
+        saveTimer.Tick+=(_,_)=>SaveNow(saveOwner);
         AshTheme.Apply(State.Appearance);
         CleanupClosedPrivateFolders();
     }
@@ -39,8 +45,31 @@ internal sealed class BrowserSession
         if(existing!=null){if(existing.WindowState==WindowState.Minimized)existing.WindowState=WindowState.Normal;existing.Activate();return;}
         Open(id,false);
     }
-    public void SaveAppearance(Window owner)
-    {try{Store.Save(State);}catch(Exception ex){MessageBox.Show(owner,"Ash could not save your appearance preferences.\n"+ex.Message,"Ash");}}
+    public void QueueSave(Window owner)
+    {
+        saveOwner=owner;
+        long delay=savePolicy.Request(Environment.TickCount64);
+        // If a busy page continues producing callbacks past the deadline, flush
+        // right here rather than rescheduling a dispatcher timer indefinitely.
+        if(delay==0){SaveNow(owner);return;}
+        saveTimer.Stop();
+        saveTimer.Interval=TimeSpan.FromMilliseconds(delay);
+        saveTimer.Start();
+    }
+    public void SaveNow(Window? owner)
+    {
+        saveTimer.Stop();savePolicy.Complete();saveOwner=null;
+        try{Store.Save(State);saveFailed=false;}
+        catch(Exception ex)
+        {
+            if(saveFailed)return;
+            saveFailed=true;
+            var message="Ash couldn't save your session.\n"+ex.Message;
+            if(owner?.IsVisible==true)MessageBox.Show(owner,message,"Ash");
+            else MessageBox.Show(message,"Ash");
+        }
+    }
+    public void SaveAppearance(Window owner)=>SaveNow(owner);
     void CleanupClosedPrivateFolders()
     {
         var root=Path.Combine(Directory,"PrivateSessions");
