@@ -14,9 +14,9 @@ The project owner approved implementing Studio onboarding before native Windows 
 
 ## Current published preview — v0.1.24 window-placement remediation
 
-[v0.1.24](https://github.com/obaidkwork/Ash/releases/tag/v0.1.24) (f419303) is a developer preview with a verified Windows x64 installer (138,512,494 bytes, SHA-256 `a9bc2185653930c4a66ac1de45d56d0156d063c5c5b50e06c439eafa1be6deaf`). Native Windows status for this release: **retest pending**.
+[v0.1.24](https://github.com/obaidkwork/Ash/releases/tag/v0.1.24) (f419303) is a developer preview with a verified Windows x64 installer (138,512,494 bytes, SHA-256 `a9bc2185653930c4a66ac1de45d56d0156d063c5c5b50e06c439eafa1be6deaf`). Native Windows status for this release: **in-app upgrade and small-display placement regression passed on Obaid-VM**.
 
-Work-area-aware startup sizing and normal-state restoration address the small-display titlebar clipping observed in the v0.1.23 native smoke. Eight added geometry regressions pass (355 total automated checks). Native retest on the VM is required: fresh launch, maximize, restore, close/reopen and replay Studio at the smaller display; check taskbar positions and monitor/DPI changes. This change does not establish full native compatibility.
+Work-area-aware startup sizing and normal-state restoration address the small-display titlebar clipping observed in the v0.1.23 native smoke. Eight added geometry regressions pass (355 total automated checks). Native retest (2026-12-29): v0.1.23 found v0.1.24 in the in-app updater, displayed the new release notes, downloaded the 132.1 MiB installer, verified GitHub SHA-256 and waited for explicit Install update. Ash closed after verified Windows setup launched; elevated setup was completed by the owner. The installed executable reports 0.1.24 and Obaid K. Startup and maximize/restore retained visible titlebar and controls on the 1366×720 usable display, and close/reopen retained QA Studio, its two tabs and glass appearance without rerunning onboarding. Replay Studio, other taskbar positions, multiple monitors and DPI changes remain to be tested. This change does not establish full native compatibility.
 
 ## Previous published preview (native smoke baseline)
 
