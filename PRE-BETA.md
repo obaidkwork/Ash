@@ -12,13 +12,27 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.27 download and fullscreen remediation (native retest pending)
+## Current published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
 
 The native v0.1.26 tests below found two regressions. The candidate tracks the last successful document per live WebView. It restores metadata only for interrupted navigation with the exact same source and no intervening new document or certificate error; genuine failures remain failures. Download consent is unchanged. Fullscreen responds to the actual WebView2 fullscreen state of the foreground selected tab, expands to monitor bounds rather than the normal taskbar work area, hides chrome and shows a brief host origin/Escape cue. It restores prior layout and window state on exit; switching tabs, closing, navigation, lock and renderer failure cannot leave stale fullscreen ownership.
 
-Native regression: reproduce GitHub release asset download and cancel; verify title, current address, connection tooltip, progress reset and no new history entry. Try ordinary network/certificate errors (do not bypass warnings). Test fullscreen in maximized and restored windows using a silent local fixture and public video; verify monitor coverage, no chrome after the host cue, Escape and player-exit restoration, switching/closing tabs, lock and private windows, multiple monitor/taskbar positions and DPI. 410 automated checks passed, including 16 additional policy and metadata regressions. No native pass is claimed for this candidate.
+Native regression: reproduce GitHub release asset download and cancel; verify title, current address, connection tooltip, progress reset and no new history entry. Try ordinary network/certificate errors (do not bypass warnings). Test fullscreen in maximized and restored windows using a silent local fixture and public video; verify monitor coverage, no chrome after the host cue, Escape and player-exit restoration, switching/closing tabs, lock and private windows, multiple monitor/taskbar positions and DPI. 410 automated checks passed, including 16 additional policy and metadata regressions. Observed native results follow.
+
+### Native upgrade and regression retest — 2026-12-30
+
+Obaid-VM, Windows 26H2 x64 build 26300.10251, WebView2 159.0.4402.78. The installed v0.1.26 updater offered v0.1.27, downloaded 138,524,270 bytes and displayed the SHA-256 verification. Independent SHA-256 matched the official asset. Explicit Install update followed by the owner-completed elevated setup installed 0.1.27, preserving QA Studio, appearance and all three original tabs; no repeat onboarding.
+
+| Case | Observed result |
+| --- | --- |
+| Genuine network failure | Pass: when the loopback fixture could not be reached, WebView2 showed ERR_CONNECTION_TIMED_OUT and Ash reported "Page unavailable." Reloading after starting the reachable fixture displayed the original page and title. |
+| Local attachment consent and cancellation | Pass: the same-document title, URL including query, tab count and rendered page remained after cancellation. Accepting a second request gave the same result and downloaded the 41-byte test payload. |
+| Real GitHub HTTPS attachment | Pass: the v0.1.27 release page retained its title, precise URL and HTTPS connection tooltip through consent and successful download. The 99-byte checksum file matched published SHA-256 `904798ff626589d54f9fa11436f1ff1bde00497469b9b3c7c3ba9637ffcaa92d`. The v0.1.26 title regression did not reproduce. |
+| Fullscreen DOM fixture | Partial: Chrome hid, the transient origin/Escape cue appeared, DOM fullscreen was reported and Escape or the page's Exit fullscreen button returned to the respective restored or maximized arrangement. First restored entry was blank behind the cue in remote capture; other entries displayed the page with horizontal dark bands in the lower portion. Physical display versus capture/graphics composition is not independently distinguished. Investigate static-content rendering before beta. |
+| YouTube silent archive video | Pass for tested video: from restored window, fullscreen displayed moving video without Ash titlebar or floating bar; hint faded, Escape restored previous layout and playback. From maximized window, paused video showed correctly fullscreen, and player Exit fullscreen restored the maximized window. |
+
+The original QA Studio three tabs and sidebar state were restored, Ash closed and the loopback server stopped (two attachment requests). No crash observed. History entries, certificates, private/locked/background fullscreen, other monitor/taskbar layouts and DPI variants remain to be tested. This is partial native QA, not a public-beta signoff.
 
 ## Previous published preview — v0.1.26 non-blocking popup dispatch (core native retest passed)
 
