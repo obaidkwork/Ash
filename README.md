@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.23
+# Ash — developer preview 0.1.24
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -38,11 +38,18 @@ The original approved concept images are retained in [design/](design/).
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. By default it preserves your local browsing data. Select **Delete all Ash files, including my local data** to also permanently remove the interactive Windows user’s Ash profile (history, cookies, saved passwords, Spaces and preferences). Downloads saved outside the profile and other users’ profiles are not removed.
 
-This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The previous v0.1.23 preview passed a native clean-install, onboarding, browsing and restart smoke; the restored window clipped its title bar on a small display. The v0.1.24 fix is cross-compiled for Windows x64 and requires native regression and upgrade testing.
 
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.24
+
+- Size the browser window to the Windows usable display area before first launch; fit oversized or off-screen restored windows to the nearest monitor.
+- Preserve user-sized windows that already fit and keep the approved native corner/frame design. Respect the taskbar and negative monitor coordinates.
+- Apply the same restored-window guard to Studio onboarding.
+- 355 automated checks, including eight restored-window placement regressions. Native retesting of this fix remains pending.
 
 ## What’s new in 0.1.23
 

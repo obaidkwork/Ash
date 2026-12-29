@@ -78,7 +78,7 @@ public sealed partial class MainWindow : Window
 
 
         Title=isPrivate?"Ash • Private":"Ash"; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
-        Width=1408;Height=868;MinWidth=720;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
+        WindowPlacement.ConfigureRestoredBounds(this,1408,868,720,480);WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
         WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(6));
         SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");};
         var outer=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};

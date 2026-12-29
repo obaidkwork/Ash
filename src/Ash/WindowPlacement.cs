@@ -11,6 +11,25 @@ public readonly record struct MaximizePlacement(int X, int Y, int Width, int Hei
                work.Right - work.Left, work.Bottom - work.Top);
 }
 
+// Fit the restored window in the monitor's usable area without enlarging a
+// user-sized window. Keep a little breathing room only on oversized axes.
+public static class RestoredWindowPlacement
+{
+    public static PixelRect Fit(PixelRect window, PixelRect work, int margin)
+    {
+        int ww=work.Right-work.Left, wh=work.Bottom-work.Top;
+        int width=window.Right-window.Left, height=window.Bottom-window.Top;
+        if(ww<=0 || wh<=0 || width<=0 || height<=0)return window;
+        int mx=Math.Clamp(margin,0,(ww-1)/2), my=Math.Clamp(margin,0,(wh-1)/2);
+        bool oversizeX=width>ww, oversizeY=height>wh;
+        if(oversizeX)width=ww-2*mx;
+        if(oversizeY)height=wh-2*my;
+        int x=oversizeX?work.Left+(ww-width)/2:Math.Clamp(window.Left,work.Left,work.Right-width);
+        int y=oversizeY?work.Top+(wh-height)/2:Math.Clamp(window.Top,work.Top,work.Bottom-height);
+        return new(x,y,x+width,y+height);
+    }
+}
+
 internal static partial class WindowPlacement
 {
     public const int GetMinMaxInfo = 0x0024;
@@ -36,6 +55,24 @@ internal static partial class WindowPlacement
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
+    [DllImport("user32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
+
+    public static double WindowScale(IntPtr hwnd)=>Math.Max(96u,GetDpiForWindow(hwnd))/96.0;
+
+    public static void FitRestoredWindow(IntPtr hwnd)
+    {
+        if(MonitorWorkArea(hwnd) is not PixelRect work || !GetWindowRect(hwnd,out var rect))return;
+        var current=rect.Pixels;
+        var target=RestoredWindowPlacement.Fit(current,work,(int)Math.Ceiling(16*WindowScale(hwnd)));
+        if(target==current)return;
+        const uint noZOrderOrActivation=0x0004|0x0010;
+        SetWindowPos(hwnd,IntPtr.Zero,target.Left,target.Top,target.Right-target.Left,target.Bottom-target.Top,noZOrderOrActivation);
+    }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     public static bool ApplyWorkArea(IntPtr hwnd, IntPtr pointer, double minWidth, double minHeight)
@@ -48,9 +85,9 @@ internal static partial class WindowPlacement
         var limits = Marshal.PtrToStructure<MinMaxInfo>(pointer);
         limits.MaxPosition = new Point { X = bounds.X, Y = bounds.Y };
         limits.MaxSize = new Point { X = bounds.Width, Y = bounds.Height };
-        var scale = Math.Max(96u, GetDpiForWindow(hwnd)) / 96.0;
-        limits.MinTrackSize.X = Math.Max(limits.MinTrackSize.X, (int)Math.Ceiling(minWidth * scale));
-        limits.MinTrackSize.Y = Math.Max(limits.MinTrackSize.Y, (int)Math.Ceiling(minHeight * scale));
+        var scale = WindowScale(hwnd);
+        limits.MinTrackSize.X = Math.Min(bounds.Width, Math.Max(limits.MinTrackSize.X, (int)Math.Ceiling(minWidth * scale)));
+        limits.MinTrackSize.Y = Math.Min(bounds.Height, Math.Max(limits.MinTrackSize.Y, (int)Math.Ceiling(minHeight * scale)));
         Marshal.StructureToPtr(limits, pointer, false);
         return true;
     }

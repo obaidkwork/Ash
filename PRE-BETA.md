@@ -12,7 +12,11 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview
+## v0.1.24 window-placement remediation
+
+Work-area-aware startup sizing and normal-state restoration address the small-display titlebar clipping observed in the v0.1.23 native smoke. Eight added geometry regressions pass (355 total automated checks). Native retest on the VM is required: fresh launch, maximize, restore, close/reopen and replay Studio at the smaller display; check taskbar positions and monitor/DPI changes. This change does not establish full native compatibility.
+
+## Previous published preview (native smoke baseline)
 
 - [v0.1.23](https://github.com/obaidkwork/Ash/releases/tag/v0.1.23) (28a7d1f): accurate onboarding theme previews, anchored tutorial badges, simplified default step and Obaid K. publisher metadata. 347 automated checks passed; Windows x64 setup payload and published SHA-256 `b94f3b2313a078f46fe1262fe9faa8197010c4a83db9c8d9a65b49047cef814d` verified. Native Windows status: **partial smoke passed; restored window placement failed**.
 

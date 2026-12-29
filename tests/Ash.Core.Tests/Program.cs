@@ -80,6 +80,14 @@ Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,0,1920,1040))==new
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,48,1920,1080))==new MaximizePlacement(0,48,1920,1032),"top taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(-2560,0,0,1440),new(-2512,0,0,1440))==new MaximizePlacement(48,0,2512,1440),"negative origin secondary monitor and left taskbar");
 Check(MaximizePlacement.FromWorkArea(new(1920,-200,4480,1240),new(1920,-200,4432,1240))==new MaximizePlacement(0,0,2512,1440),"right taskbar secondary monitor");
+Check(RestoredWindowPlacement.Fit(new(-21,-74,1387,794),new(0,0,1366,720),16)==new PixelRect(16,16,1350,704),"1366x720 regression: restored title bar and controls remain onscreen");
+Check(RestoredWindowPlacement.Fit(new(200,100,1100,700),new(0,0,1920,1040),16)==new PixelRect(200,100,1100,700),"already fitting user window unchanged");
+Check(RestoredWindowPlacement.Fit(new(-40,-20,860,580),new(0,48,1920,1080),16)==new PixelRect(0,48,900,648),"clipped title bar and top taskbar corrected without resize");
+Check(RestoredWindowPlacement.Fit(new(300,200,1708,1068),new(0,0,1366,720),16)==new PixelRect(16,16,1350,704),"oversized restored window recentered");
+Check(RestoredWindowPlacement.Fit(new(-2100,-200,-600,900),new(-1920,0,0,1040),24)==new PixelRect(-1920,24,-420,1016),"secondary monitor negative origin and scaled margin respected");
+Check(RestoredWindowPlacement.Fit(new(0,0,900,600),new(0,0,0,0),16)==new PixelRect(0,0,900,600),"invalid work area leaves window unchanged");
+Check(RestoredWindowPlacement.Fit(new(-12,-20,988,580),new(0,0,640,400),16)==new PixelRect(16,16,624,384),"very small work area remains fully reachable");
+Check(RestoredWindowPlacement.Fit(new(120,90,1020,690),new(0,0,1920,1040),16)==new PixelRect(120,90,1020,690),"restoring normal fit preserves size");
 Check(ShortcutDockLayout.Calculate(0,706)==new ShortcutDockLayout(0,false,112),"empty dock fits only add tile");
 Check(ShortcutDockLayout.Calculate(4,706)==new ShortcutDockLayout(4,false,384),"four shortcuts match responsive V9 tile spacing");
 Check(ShortcutDockLayout.Calculate(8,706)==new ShortcutDockLayout(8,false,656),"full V9 dock exactly 656 pixels");

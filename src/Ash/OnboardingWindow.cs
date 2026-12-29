@@ -33,9 +33,7 @@ internal sealed class OnboardingWindow : Window
         this.session=session;this.replay=replay;draft=session.State.Appearance.Copy();
         wallpaper=WallpaperFiles.Load(session.Directory,draft.Wallpaper);
         Title="Ash — Welcome";Icon=AshBrand.Icon;WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        var work=SystemParameters.WorkArea;
-        Width=Math.Min(1080,work.Width-32);Height=Math.Min(660,work.Height-32);
-        MinWidth=Math.Min(640,Width);MinHeight=Math.Min(425,Height);
+        WindowPlacement.ConfigureRestoredBounds(this,1080,660,640,425);
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;
         WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(5));
         FontFamily=new FontFamily(new Uri("pack://application:,,,/"),"./assets/fonts/#Inter, Segoe UI");
