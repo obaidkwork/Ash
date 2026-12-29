@@ -12,7 +12,9 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Candidate preview — v0.1.27 download and fullscreen remediation (native retest pending)
+## Current published preview — v0.1.27 download and fullscreen remediation (native retest pending)
+
+[v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
 
 The native v0.1.26 tests below found two regressions. The candidate tracks the last successful document per live WebView. It restores metadata only for interrupted navigation with the exact same source and no intervening new document or certificate error; genuine failures remain failures. Download consent is unchanged. Fullscreen responds to the actual WebView2 fullscreen state of the foreground selected tab, expands to monitor bounds rather than the normal taskbar work area, hides chrome and shows a brief host origin/Escape cue. It restores prior layout and window state on exit; switching tabs, closing, navigation, lock and renderer failure cannot leave stale fullscreen ownership.
 
