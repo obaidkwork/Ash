@@ -3,8 +3,11 @@
 <h1>Ash compatibility fixture</h1>
 <p>Local disposable test data only. No external requests.</p>
 <input aria-label="Retained form text" id="retained" placeholder="Type a fictional value"><br>
-<a href="popup.html" target="_blank">Open a new tab</a>
+<a href="popup.html" target="_blank" rel="noopener">Open a new tab</a>
 <button id="opener">Open popup and test opener</button>
+<button id="blank-popup">Blank popup then navigate</button>
+<button id="blocked-popup">Attempt blocked data popup</button>
+<button id="delayed-popup">Attempt popup in 6 seconds</button>
 <button id="download">Download harmless text</button>
 <button id="delayed">Attempt download in 6 seconds</button>
 <button id="permission">Request camera permission (no capture)</button>
@@ -12,7 +15,14 @@
 <script>
 const result=document.querySelector('#result');
 addEventListener('message',event=>{if(event.origin===location.origin&&event.data==='ash-popup-ok')result.textContent='Popup opener message received.';});
-document.querySelector('#opener').onclick=()=>{window.open('popup.html','ashFixturePopup','width=400,height=300');};
+document.querySelector('#opener').onclick=()=>{result.textContent='Waiting for popup.';window.open('popup.html','ashFixturePopup','width=400,height=300');};
+document.querySelector('#blank-popup').onclick=()=>{
+  result.textContent='Waiting for blank popup.';
+  const child=window.open('about:blank','ashFixtureBlankPopup','width=400,height=300');
+  if(child)setTimeout(()=>{if(!child.closed)child.location.href=new URL('popup.html',location.href).href;},1200);
+};
+document.querySelector('#blocked-popup').onclick=()=>{result.textContent='Blocked scheme must not open a tab.';window.open('data:text/html,Blocked%20fixture','ashBlockedFixture');};
+document.querySelector('#delayed-popup').onclick=()=>{result.textContent='Switch to another tab now; no popup should open.';setTimeout(()=>window.open('popup.html','ashDelayedFixture'),6000);};
 function download(){const a=document.createElement('a');a.href='sample.txt';a.download='ash-fixture.txt';a.click();}
 document.querySelector('#download').onclick=download;
 document.querySelector('#delayed').onclick=()=>{result.textContent='Switch to another tab or lock the Space now.';setTimeout(download,6000);};

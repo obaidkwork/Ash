@@ -12,7 +12,13 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.24 window-placement remediation
+## v0.1.25 — popup lifecycle remediation (native retest pending)
+
+The v0.1.24 native test found lost opener messaging and whole-window closure on a scripted popup. The candidate creates a fresh, never-navigated WebView2 with the exact opener environment/profile, defers the engine's NewWindow request until initialization completes, revalidates ownership and selected/unlocked state after await, and lets WebView2 perform native navigation/opener linkage. The pinned WPF WebView2 SDK 1.0.4443.33 independently closes its containing Window synchronously in its WindowCloseRequested handler; Ash cancels only that SDK-originated Closing callback and dispatches a tab-scoped close for a live popup. Normal user/OS/updater closes remain allowed. Initial exact about:blank is scoped to popup initialization; ordinary address, history and restored-session restrictions remain. Popup/opener sleeping is suppressed while linked.
+
+Native regression required: direct and blank-then-web popup, opener postMessage, popup close returns to opener without closing Ash, ordinary tab/window close, noopener link, user closes/switches opener during async initialization, blocked data URI, background timer popup, locked and private isolation, and upgrade. Use the local fixture only, then separately verify identity providers/media on their supported flows. 381 automated checks passed; Windows x64 cross-build. This is a developer preview, not a blanket claim of OAuth or store compatibility.
+
+## Previous published preview — v0.1.24 window-placement remediation
 
 [v0.1.24](https://github.com/obaidkwork/Ash/releases/tag/v0.1.24) (f419303) is a developer preview with a verified Windows x64 installer (138,512,494 bytes, SHA-256 `a9bc2185653930c4a66ac1de45d56d0156d063c5c5b50e06c439eafa1be6deaf`). Native Windows status for this release: **in-app upgrade and small-display placement regression passed on Obaid-VM**.
 
@@ -84,7 +90,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 | Drift unpacked | Minimized control, regular and Shorts PiP navigation |
 | Chrome Web Store and Edge Add-ons | Catalog only; direct installation not supported |
 
-Known limitations: Google or other identity providers may reject embedded browsers. User-initiated new tabs work by navigation; native popup opener/postMessage window behavior is not yet verified/supported. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
+Known limitations: Google or other identity providers may reject embedded browsers. User-initiated new tabs worked in v0.1.24; native opener/postMessage behavior and tab-scoped closure in v0.1.25 require regression testing. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
 
 ### Local test fixture (no personal data)
 

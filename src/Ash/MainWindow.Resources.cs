@@ -21,6 +21,9 @@ public sealed partial class MainWindow
     {
         var tab=Work.Tabs.FirstOrDefault(t=>t.Id==id);
         if(closing||tab==null||errors.ContainsKey(id))return false;
+        // A live opener/popup pair may still exchange authentication results.
+        // Do not suspend either endpoint while the relationship is live.
+        if(pendingPopups.Contains(id)||popupParents.ContainsKey(id)||popupParents.ContainsValue(id))return false;
         if(!BackgroundMemoryBudget.CanSleep(state.SleepInactiveTabs,id==Work.ActiveTab,tab.Pinned,
             navigationActivity.IsLoading(id,false),false,SpaceDownloading(),lockedSpace,isPrivate))return false;
         try{return !core.IsDocumentPlayingAudio;}
@@ -95,7 +98,7 @@ public sealed partial class MainWindow
         bool downloading=SpaceDownloading();
         foreach(var (id,view) in views)
         {
-            if(view.CoreWebView2 is not CoreWebView2 core||errors.ContainsKey(id))continue;
+            if(pendingPopups.Contains(id)||view.CoreWebView2 is not CoreWebView2 core||errors.ContainsKey(id))continue;
             var selected=id==Work.ActiveTab;
             var navigating=navigationActivity.IsLoading(id,false);
             bool playingAudio=false;

@@ -76,6 +76,29 @@ Check(Address.Interpret(" ")==null,"blank input");
 Check(Address.Interpret("https://example.org/\n")==null,"trailing control character blocked");
 Check(Address.Interpret("\texample.org")==null,"leading control character blocked");
 Check(!Address.IsWeb("https://example.org/\n"),"session URL rejects control character");
+Check(PopupPolicy.CanOpen("https://example.org/login",true,true,true,false,false),"active user-initiated web popup allowed");
+Check(PopupPolicy.CanOpen("about:blank",true,true,true,false,false)&&PopupPolicy.CanOpen("",true,true,true,false,false),"native blank popup can establish opener");
+Check(!PopupPolicy.CanOpen("https://example.org",false,true,true,false,false),"unsolicited popup blocked");
+Check(!PopupPolicy.CanOpen("https://example.org",true,false,true,false,false),"stale view popup blocked");
+Check(!PopupPolicy.CanOpen("https://example.org",true,true,false,false,false),"background popup blocked");
+Check(!PopupPolicy.CanOpen("https://example.org",true,true,true,true,false),"locked Space popup blocked");
+Check(!PopupPolicy.CanOpen("https://example.org",true,true,true,false,true),"closing window popup blocked");
+foreach(var invalid in new[]{"file:///C:/test.txt","javascript:alert(1)","data:text/html,hi","about:settings","about:blank#fake","https://user:pass@example.org","https://example.org/\n","ms-settings:"})
+    Check(!PopupPolicy.CanOpen(invalid,true,true,true,false,false)&&!PopupPolicy.CanNavigate(invalid,true),"unsafe popup URL blocked: "+invalid);
+Check(PopupPolicy.CanNavigate("about:blank",true)&&!PopupPolicy.CanNavigate("about:blank",false)&&!Address.IsWeb("about:blank"),"blank initialization does not extend ordinary address allowlist");
+Check(PopupPolicy.CanNavigate("https://example.org/callback",false),"web callback navigation remains allowed");
+Check(PopupPolicy.CanClose(true,false,false,true),"live unlocked native popup may close its own tab");
+Check(!PopupPolicy.CanClose(true,false,false,false),"ordinary or restored tabs cannot close the host");
+Check(!PopupPolicy.CanClose(false,false,false,true),"stale popup callback cannot close a replacement");
+Check(!PopupPolicy.CanClose(true,true,false,true)&&!PopupPolicy.CanClose(true,false,true,true),"locked or closing Space rejects popup close");
+Check(PopupPolicy.IsEngineCloseFrame("Microsoft.Web.WebView2.Wpf","CoreWebView2_WindowCloseRequested"),"WPF SDK host close is intercepted");
+Check(PopupPolicy.IsEngineCloseFrame("Microsoft.Web.WebView2.Core","OnWindowCloseRequested"),"native callback frame protects inlined SDK handler");
+Check(!PopupPolicy.IsEngineCloseFrame("Ash","CoreWebView2_WindowCloseRequested")&&!PopupPolicy.IsEngineCloseFrame("PresentationFramework","Close")&&!PopupPolicy.IsEngineHostClose(),"normal app and Windows closes are not intercepted");
+
+Check(PopupPolicy.InitialUrl("")=="about:blank"&&PopupPolicy.InitialUrl("https://example.org/")=="https://example.org/","popup address display matches initial target");
+var restoredPopup=new BrowserState();restoredPopup.Workspaces[0].Tabs[0].Url="about:blank";restoredPopup.Normalize();
+Check(restoredPopup.Workspaces[0].Tabs[0].Url==""&&restoredPopup.Workspaces[0].Tabs[0].Title=="New tab","blank popup restores as ordinary new tab, not live opener");
+
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,0,1920,1040))==new MaximizePlacement(0,0,1920,1040),"bottom taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,48,1920,1080))==new MaximizePlacement(0,48,1920,1032),"top taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(-2560,0,0,1440),new(-2512,0,0,1440))==new MaximizePlacement(48,0,2512,1440),"negative origin secondary monitor and left taskbar");
