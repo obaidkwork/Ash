@@ -228,3 +228,33 @@ body{background:#202020}
 .bar-art.real-feature>.feature-dock{clip-path:inset(50.8% 26.4% 22.9% 26.65% round 1.5%)}
 .bar-art.real-feature>.feature-nav{clip-path:inset(76.2% 6.8% 7.3% 7.1% round 2%)}
 .bento-art.real-feature img{object-fit:fill;clip-path:inset(0 66.6% 0 0)}
+
+/* The appearance controls and preview share a single grid row. The caption
+   lives below that row so the two panel borders align precisely. */
+@media(min-width:651px){
+  .appearance-visual{display:contents}
+  .appearance-controls{grid-column:1;grid-row:2;align-self:stretch;display:flex;flex-direction:column}
+  .appearance-controls .control-row{flex:1}
+  .appearance-controls .live-material{flex:none;margin-top:12px}
+  .appearance-demo-wrap{grid-column:2;grid-row:2;aspect-ratio:1.94;align-self:stretch;display:flex;min-height:0}
+  #demo{flex:1;min-width:0;width:100%;aspect-ratio:auto}
+  .appearance-card .appearance-caption{grid-column:2;grid-row:3;margin:0}
+}
+/* Faithful native Ash chrome ratios: shelf 384x94 with 46x42 tiles, 22px
+   gaps, 33px insets. Shelf overlaps behind the 706x42 floating bar. */
+#demo .demo-page{container-type:inline-size}
+#demo .demo-toolbar{--native-bar-height:max(15px,5.592cqw);height:var(--native-bar-height);bottom:max(4px,2.13cqw);z-index:3;border-radius:clamp(4px,1.6cqw,10px);padding:clamp(1px,.7cqw,4px) clamp(3px,1.48cqw,7px)}
+#demo .demo-address{height:calc(var(--native-bar-height) * .7);min-height:10px}
+#demo .demo-dock{z-index:2;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;justify-content:center;width:51.13%;height:auto;aspect-ratio:384/94;bottom:calc(max(4px,2.13cqw) + max(15px,5.592cqw) * .381);padding:1.86% 4.39% 0;gap:6.918%;border-radius:clamp(4px,1.6cqw,10px);box-shadow:none}
+#demo .dock-tile{width:100%;height:auto;aspect-ratio:46/42;border-radius:clamp(3px,1.33cqw,8px);background:color-mix(in srgb,var(--demo-bg) 86%,var(--demo-text));display:grid;place-items:center}
+#demo .dock-tile .shortcut-icon,#demo .dock-tile .ico{width:52%;height:57%;display:block}
+#demo .demo-dock .github-icon{color:var(--demo-text)}
+#demo[data-glass="false"] .demo-dock{background:color-mix(in srgb,var(--demo-bg) 91%,var(--demo-text));border-color:transparent}
+#demo[data-glass="false"] .demo-toolbar{border-color:transparent}
+@media(max-width:650px){
+  .nav .nav-links{display:flex;margin-left:auto;gap:0}
+  .nav .nav-links a:not(.nav-support){display:none}
+  .nav .nav-links .nav-support{padding:0;font-size:11px}
+  #demo .demo-toolbar>.ico{width:clamp(5px,2.1cqw,10px);height:clamp(5px,2.1cqw,10px)}
+  #demo .demo-address{font-size:clamp(5px,1.6cqw,7px)}
+}
