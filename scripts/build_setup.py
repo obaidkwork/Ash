@@ -39,7 +39,8 @@ worker_names={name for _,name in worker_entries}
 assert {'Ash-Uninstall.exe','Ash-Uninstall.dll','Ash-Uninstall.deps.json','Ash-Uninstall.runtimeconfig.json',
         'hostfxr.dll','hostpolicy.dll','coreclr.dll','PresentationFramework.dll'} <= worker_names
 (portable/worker_manifest).write_text(''.join(f'{digest}  {name}\n' for digest,name in worker_entries),encoding='utf-8')
-shutil.copy2(root/'README.md',portable/'README.md')
+for name in ('README.md','PRIVACY.md','SECURITY.md','PRE-BETA.md'):
+    shutil.copy2(root/name,portable/name)
 shutil.copytree(root/'third-party',portable/'third-party',dirs_exist_ok=True)
 payload=out/'Ash.InstallPayload.zip'
 with zipfile.ZipFile(payload,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

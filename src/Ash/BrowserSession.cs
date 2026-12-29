@@ -24,13 +24,33 @@ internal sealed class BrowserSession
         AshTheme.Apply(State.Appearance);
         CleanupClosedPrivateFolders();
     }
-    public MainWindow Start()=>Open(State.ActiveWorkspace,false);
-    public MainWindow NewWindow(bool privateMode)
+    public MainWindow Start(string? url=null)
+    {
+        if(url==null)return Open(State.ActiveWorkspace,false);
+        var chosen=State.Workspaces.First(w=>w.Id==State.ActiveWorkspace);
+        if(chosen.Pin!=null)return NewWindow(false,url);
+        AddExternalTab(chosen,url);return Open(chosen.Id,false);
+    }
+    static void AddExternalTab(Workspace space,string url)
+    {
+        var tab=new BrowserTab{Url=url,Title="Loading…"};
+        space.Tabs.Add(tab);space.ActiveTab=tab.Id;
+    }
+    public bool OpenExternalUrl(string url)
+    {
+        if(DefaultBrowserContract.NormalizeUrl(url) is not string link)return false;
+        var window=windows.Where(w=>w.CanAcceptExternalUrl).OrderByDescending(w=>w.IsActive)
+            .ThenByDescending(w=>w.SpaceId==State.ActiveWorkspace).FirstOrDefault();
+        if(window!=null)window.OpenExternalUrl(link);
+        else NewWindow(false,link);
+        return true;
+    }
+    public MainWindow NewWindow(bool privateMode,string? url=null)
     {
         if(privateMode)return Open(Guid.Empty,true);
         int n=2;string name;
         do{name="Window "+n++;}while(State.Workspaces.Any(w=>w.Name==name));
-        var w=new Workspace{Name=name};w.ActiveTab=w.Tabs[0].Id;State.Workspaces.Add(w);
+        var w=new Workspace{Name=name};w.ActiveTab=w.Tabs[0].Id;if(url!=null)AddExternalTab(w,url);State.Workspaces.Add(w);
         return Open(w.Id,false);
     }
     MainWindow Open(Guid workspace,bool privateMode)
@@ -75,19 +95,34 @@ internal sealed class BrowserSession
         var root=Path.Combine(Directory,"PrivateSessions");
         try{
             if(!System.IO.Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return;
-            foreach(var folder in System.IO.Directory.EnumerateDirectories(root))DeletePrivateFolder(folder);
+            foreach(var folder in System.IO.Directory.EnumerateDirectories(root))SchedulePrivateFolderCleanup(folder);
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
-    public void DeletePrivateFolder(string folder)
+    public void SchedulePrivateFolderCleanup(string folder)
     {
-        // Only directories created by Ash with a generated GUID in the isolated private root.
+        if(TryDeletePrivateFolder(folder))return;
+        // WebView2 can release file handles shortly after its window closes.
+        // Retry while Ash remains running; its next startup is the final fallback.
+        _=Task.Run(async()=>{
+            for(var i=0;i<6;i++)
+            {
+                await Task.Delay(500*(i+1));
+                if(TryDeletePrivateFolder(folder))return;
+            }
+        });
+    }
+    bool TryDeletePrivateFolder(string folder)
+    {
         var root=Path.Combine(Directory,"PrivateSessions");
-        if(Path.GetDirectoryName(folder)!=root||!Guid.TryParseExact(Path.GetFileName(folder),"N",out _))return;
-        try{
-            if(!System.IO.Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return;
-            if(System.IO.Directory.Exists(folder)&&!File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))
-                System.IO.Directory.Delete(folder,true);
-        }catch(IOException){}catch(UnauthorizedAccessException){}
+        if(Path.GetDirectoryName(folder)!=root||!Guid.TryParseExact(Path.GetFileName(folder),"N",out _))return true;
+        try
+        {
+            if(!System.IO.Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return true;
+            if(!System.IO.Directory.Exists(folder)||File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))return true;
+            System.IO.Directory.Delete(folder,true);return true;
+        }
+        catch(IOException){return false;}
+        catch(UnauthorizedAccessException){return false;}
     }
     public MainWindow? OwnerOf(Guid id,MainWindow caller)=>windows.FirstOrDefault(w=>w!=caller&&!w.IsPrivate&&w.SpaceId==id);
     public PinAttempts Attempts(Guid id)

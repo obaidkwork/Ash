@@ -145,3 +145,7 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Simulate renderer and browser failures using a disposable fixture; verify Try again recreates only necessary views and session/pin data persists. Verify auxiliary failure does not incorrectly mark the whole tab failed.
 - Review a trusted locally unpacked extension with localized name and BOM; check permissions, Cancel, enable/disable/remove, unchanged folder during review. No direct store install; private mode excludes extensions.
 - Run all previous smoke checks on Windows, including clean setup, upgrade, uninstall, themes, PIN, pinned favicons and shortcut dialogs. Record pass/fail rather than assuming cross-build means native UI validation.
+
+## Pre-beta gate (0.1.20)
+
+See [PRE-BETA.md](../PRE-BETA.md) for the complete native Windows matrix and local compatibility fixture. Test default-browser registration and link forwarding, security consent, cleanup, website and extension compatibility before declaring any public beta.

@@ -25,6 +25,13 @@ public sealed partial class MainWindow : Window
     readonly BrowserSession session;readonly bool isPrivate;readonly string webDataDirectory;readonly SiteIcons siteIcons;
     Guid activeWorkspace;bool lockedSpace,sidebarOpen;int viewEpoch;bool initialLoad;
     public bool IsPrivate=>isPrivate;
+    internal bool CanAcceptExternalUrl=>!isPrivate&&!lockedSpace&&!closing&&IsEnabled;
+    internal void OpenExternalUrl(string url)
+    {
+        if(!CanAcceptExternalUrl)return;
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        Activate();_ = AddTab(url);
+    }
     public Guid SpaceId=>activeWorkspace;
     readonly LockWall lockOverlay;readonly Grid chromeRoot=new(),pageBackdrop=new(){ClipToBounds=true};
     readonly FrostedBackdrop shelfFrost,toolbarFrost;
@@ -48,7 +55,7 @@ public sealed partial class MainWindow : Window
     ContextMenu? openMenu; FrameworkElement? openMenuAnchor;
     ShortcutDockLayout? lastDockLayout;
     readonly ShortcutDrag shortcutDrag=new();
-    bool closing; bool chromeReady;
+    bool closing; bool chromeReady;bool downloadConsentOpen;
     DispatcherTimer? tabRenderTimer;
     Workspace Work => state.Workspaces.First(w=>w.Id==activeWorkspace);
     BrowserTab Active => Work.Tabs.First(t=>t.Id==Work.ActiveTab);
@@ -614,7 +621,7 @@ public sealed partial class MainWindow : Window
     void CleanupPrivate()
     {
         // InPrivate controller plus isolated temporary data directory.
-        session.DeletePrivateFolder(webDataDirectory);
+        session.SchedulePrivateFolderCleanup(webDataDirectory);
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
     void CloseTab(BrowserTab tab){if(lockedSpace)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;w.Tabs.RemoveAt(idx);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=w.Tabs[Math.Min(idx,w.Tabs.Count-1)].Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
@@ -649,7 +656,33 @@ public sealed partial class MainWindow : Window
             var space=activeWorkspace;
             bool Current()=>OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
             core.BasicAuthenticationRequested+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))e.Cancel=true;};
-            core.DownloadStarting+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing)){e.Cancel=true;return;}e.Handled=true;downloads.Track(space,e.DownloadOperation);};
+            core.DownloadStarting+=(_,e)=>{
+                if(!Current()||!IsActive||downloadConsentOpen||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing)){e.Cancel=true;return;}
+                // Get deferral before leaving the engine callback; never nest a
+                // WPF modal loop inside WebView2's event handler.
+                e.Handled=true;downloadConsentOpen=true;
+                var deferral=e.GetDeferral();
+                Dispatcher.BeginInvoke(new Action(()=>{
+                    bool accepted=false;
+                    try
+                    {
+                        if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))return;
+                        string name=Path.GetFileName(e.ResultFilePath??"");
+                        name=new string(name.Where(c=>!char.IsControl(c)).Take(160).ToArray());
+                        if(string.IsNullOrWhiteSpace(name))name="A website file";
+                        string host=Uri.TryCreate(e.DownloadOperation.Uri,UriKind.Absolute,out var source)&&Address.IsWeb(source.AbsoluteUri)?source.IdnHost:"this website";
+                        if(!ConfirmAshDialog.Ask(this,"Download file",name+"\n\nFrom "+host+". Only continue if you expected this download. Ash will not open the file automatically.","Download"))return;
+                        if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))return;
+                        downloads.Track(space,e.DownloadOperation);accepted=true;
+                    }
+                    catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+                    finally
+                    {
+                        downloadConsentOpen=false;
+                        try{e.Cancel=!accepted;}finally{deferral.Complete();}
+                    }
+                }));
+            };
             core.NavigationStarting+=(_,e)=>{if(!Current()||!Address.IsWeb(e.Uri)){e.Cancel=true;return;}if(!navigationActivity.Start(tab.Id,e.NavigationId,e.IsRedirected))return;secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);tab.Url=e.Uri;tab.Title="Loading…";if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();};
             core.ContentLoading+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Content)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
             core.DOMContentLoaded+=(_,e)=>{if(Current()&&navigationActivity.Advance(tab.Id,e.NavigationId,NavigationMilestone.Document)&&!lockedSpace&&Active.Id==tab.Id)RefreshNavigation();};
@@ -743,7 +776,10 @@ public sealed partial class MainWindow : Window
         if(Uri.TryCreate(Active.Url,UriKind.Absolute,out var uri)&&Address.IsWeb(Active.Url))
         {
             var secure=uri.Scheme=="https"&&secureNavigations.Contains(Active.Id)&&!errors.ContainsKey(Active.Id);
-            addressGlyph.Content=Glyph(secure?"lock":"globe",secure?B("#80c3a2"):Dim,14);
+            // A successful HTTPS navigation is not a comprehensive
+            // certificate/mixed-content/phishing assessment. Do not imply safety.
+            addressGlyph.Content=Glyph("globe",Dim,14);
+            if(secure)AshVisuals.CenterTooltip(address,"HTTPS connection (not a site safety guarantee)\n"+Active.Url);
             // Keep the full actual origin visible, including port and scheme for HTTP.
             string origin=(uri.Scheme=="https"?"":uri.Scheme+"://")+uri.Authority;
             addressDisplay.Inlines.Add(new System.Windows.Documents.Run(origin){Foreground=B("#e2e5ed"),FontWeight=FontWeights.Medium});
@@ -816,9 +852,20 @@ public sealed partial class MainWindow : Window
         m.Items.Add(AshVisuals.Divider());
         m.Items.Add(Item("Change appearance",()=>NextMenu(ShowAppearance),null,"palette"));
         if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Performance",()=>NextMenu(ShowPerformance),null,"play"));
+        if(!isPrivate&&!lockedSpace)m.Items.Add(Item("Set as default browser",()=>NextMenu(OpenDefaultSettings),null,"globe"));
         m.Items.Add(Item("Check for updates",()=>NextMenu(ShowUpdates),null,"reload"));
         m.Items.Add(Item("About Ash Browser",()=>NextMenu(()=>new AboutWindow(this).ShowDialog()),"v"+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),"info"));
         OpenMenu(m,anchor);
+    }
+    void OpenDefaultSettings()
+    {
+        DismissMenu();
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(DefaultBrowserContract.SettingsUri){UseShellExecute=true});}
+        catch
+        {
+            try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:defaultapps"){UseShellExecute=true});}
+            catch(Exception ex){MessageBox.Show(this,"Open Windows Settings > Apps > Default apps and choose Ash Browser.\n"+ex.Message,"Ash");}
+        }
     }
     void ShowPerformance()
     {

@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.19
+# Ash — developer preview 0.1.20
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -39,6 +39,17 @@ The original approved concept images are retained in [design/](design/).
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## Pre-beta status
+
+This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.20
+
+- Windows HTTP/HTTPS default-browser registration. Open **Set as default browser** from the menu to use Windows Settings; Ash never changes your choice automatically. External links route into an unlocked normal window, including when Ash is already running. Private or locked Spaces are not reused. Native Windows registration, link routing and uninstall tests remain pending.
+- Explicit confirmation before new foreground downloads; hidden or locked download starts are rejected. Neutral connection icon avoids suggesting that HTTPS alone proves a site is safe. Private profile cleanup retries while Ash is running.
+- Updated privacy/security information and a local-only website/extension QA fixture. Supported WebView2 APIs, native sign-in/cookies, fullscreen and popup-dependent behavior require native verification. Direct store installation is unsupported.
+- The website retains its approved appearance controls and developer preview label. First-launch onboarding is intentionally deferred.
 
 ## What’s new in 0.1.19
 
@@ -137,7 +148,7 @@ This is an unsigned development preview, not a production release. Do not use it
 - Shared Ash dialog design with consistent typography, padding, fixed action footers and scrolling when screen height is limited. Graphical tint color picker with a live preview. Tooltips center on their controls, floating scrollbar thumbs expand when hovered or dragged, and supported WebView2 pages use native Fluent overlay scrollbars.
 - More translucent, Mica-inspired Glass toolbar and shortcut dock with restrained edge highlights. This is app-drawn glass over page content, not system-level acrylic blur. New-tab wallpapers have a backdrop-free, color-adaptive Pure flame and text with subtle contrasting shadows.
 - Website icons use the actual WebView2 favicon when available; shortcuts may fetch their site's own /favicon.ico and cache the icon locally, without a third-party icon service. A neutral globe is the fallback.
-- **Spaces and pins:** Right-click a tab to pin/unpin it or change its auto-start behavior. Only the open unlocked Space initializes its selected and auto-start pinned pages. Switching or locking the Space releases its old WebViews. Regular new windows create a separately named Space; the Space menu also opens an existing Space in a new window or focuses its existing window.
+- **Spaces and pins:** Right-click a tab to pin/unpin it or change its auto-start behavior. Only the open unlocked Space initializes its selected and auto-start pinned pages. Switching the Space releases its old WebViews; locking conceals and retains existing views (since 0.1.12). Regular new windows create a separately named Space; the Space menu also opens an existing Space in a new window or focuses its existing window.
 - Optional four-digit Space PIN: salt and PBKDF2 verification with an in-session attempt cooldown. Set/change/remove it from the Space menu, or lock immediately. The lock gates the local Space UI only; it is not encryption, an OS security boundary, or a separate browsing profile. Spaces still share normal cookies, shortcuts and saved passwords.
 - History records successful normal navigation locally, with search/open and confirmed clear. Locked-Space history is hidden from other Spaces until that Space opens unlocked. Private windows use a separate InPrivate WebView2 environment and temporary storage; their visits, tabs and favicon cache aren't written to the normal session. Downloaded files still remain on disk.
 - Password saver uses WebView2's built-in profile password prompt/autofill; Ash does not capture plaintext passwords. Toggle saving or explicitly clear the profile's saved passwords. The underlying runtime manages credentials; a password list/reveal/export UI is not provided. See [Microsoft WebView2 password saving](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2profile.ispasswordautosaveenabled).
@@ -232,11 +243,11 @@ python scripts/build_setup.py
 
 The build creates the standalone elevated installer and SHA-256 file under `out/release/`. Run the installer on a test Windows machine. The unpackaged browser is also in `out/portable/`. For distribution, include the license and notice files in `third-party/` alongside the published folder. The WebView2 SDK is pinned to 1.0.4443.33. Inter 4.1 is bundled under the SIL Open Font License; see `third-party/Inter-OFL.txt` and [the Inter project](https://github.com/rsms/inter). The .NET runtime in the supplied binary is 10.0.16. The built executable uses the approved flame icon; `design/` contains the V9 design reference images, not real application screenshots. `src/Ash/assets/` contains the selected SVG, PNG and ICO.
 
-Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes flush a complete snapshot before atomic replacement. The previous successful session is kept as `session.json.bak`; if the current session is missing or corrupt, Ash attempts recovery from that backup and preserves the unreadable primary separately. Both files may contain browsing URLs, so keep them private. Do not publish the session/profile directory or browser cookies.
+Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executable folder. Removing an extracted app folder does not delete that data. Back up the folder while Ash is closed before future development builds. State writes flush a complete snapshot before atomic replacement. The previous successful session is kept as `session.json.bak`; if the current session is missing or corrupt, Ash attempts recovery from a complete interrupted snapshot or that backup and preserves the unreadable primary separately. Both files may contain browsing URLs, so keep them private. Do not publish the session/profile directory or browser cookies.
 
 ## Verification and remaining work
 
-Cloud baseline reverified on December 28, 2026 with .NET SDK 10.0.405: Windows x64 self-contained cross-publish succeeded. Cross-platform console tests: 187 passed, covering navigation load tracking and rounded toolbar perimeter, setup confirmation and completion states, lock view ownership/visibility, horizontal bento sizes, bento packing and reorder, bookmark/shortcut folder moves, download history, extension manifest review, menu fitting, new-tab tint gradient, material migration, exact base palettes, themed favicon discovery, PIN verification/cooldown, private history exclusion, locked history filtering, pinned launch eligibility, theme/tint contrast, appearance validation and persistence, installer move retries, group/workspace appearance persistence, menu pointer geometry, setup archive validation, update selection, tamper detection, responsive dock width and overflow, URL filtering, searches, session persistence, grouped tabs, workspaces, bookmarks/shortcut folders, malformed session repair, previous-session recovery, corrupt-file preservation, and unique tab identity across workspaces. See `tests/Ash.Core.Tests`.
+Cloud baseline: Windows x64 self-contained cross-publish with .NET SDK 10.0.405 and a passing cross-platform console test suite. These do not establish native Windows launch, UI, performance, compatibility, install, upgrade or uninstall success. See `tests/Ash.Core.Tests`, `scripts/WINDOWS-SMOKE.md` and the [pre-beta gate](PRE-BETA.md).
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Ash compatibility fixture",
+  "version": "1.0.0",
+  "description": "Local-only test of content scripts, service-worker messaging and extension storage.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "worker.js"},
+  "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]
+}

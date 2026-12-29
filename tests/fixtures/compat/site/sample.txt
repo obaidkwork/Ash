@@ -1,0 +1,1 @@
+Ash compatibility fixture: harmless plain text.

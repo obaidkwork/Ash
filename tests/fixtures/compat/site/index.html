@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Ash compatibility fixture</title>
+<style>body{font:16px system-ui;margin:32px}button,a,input{margin:6px}#result{white-space:pre-wrap}</style>
+<h1>Ash compatibility fixture</h1>
+<p>Local disposable test data only. No external requests.</p>
+<input aria-label="Retained form text" id="retained" placeholder="Type a fictional value"><br>
+<a href="popup.html" target="_blank">Open a new tab</a>
+<button id="opener">Open popup and test opener</button>
+<button id="download">Download harmless text</button>
+<button id="delayed">Attempt download in 6 seconds</button>
+<button id="permission">Request camera permission (no capture)</button>
+<p id="result">Waiting.</p><p id="extension">Extension not detected.</p>
+<script>
+const result=document.querySelector('#result');
+addEventListener('message',event=>{if(event.origin===location.origin&&event.data==='ash-popup-ok')result.textContent='Popup opener message received.';});
+document.querySelector('#opener').onclick=()=>{window.open('popup.html','ashFixturePopup','width=400,height=300');};
+function download(){const a=document.createElement('a');a.href='sample.txt';a.download='ash-fixture.txt';a.click();}
+document.querySelector('#download').onclick=download;
+document.querySelector('#delayed').onclick=()=>{result.textContent='Switch to another tab or lock the Space now.';setTimeout(download,6000);};
+document.querySelector('#permission').onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:true});stream.getTracks().forEach(t=>t.stop());result.textContent='Unexpectedly granted.';}catch{result.textContent='Permission denied.';}};
+</script>
+<div style="height:1400px"></div><p>Scroll position check.</p>

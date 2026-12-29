@@ -8,6 +8,16 @@ void Check(bool value,string test){if(!value)throw new Exception("FAIL "+test);C
 UninstallWorkerTests.Run(Check);
 BackgroundMemoryBudgetTests.Run(Check);
 StabilityChecks.Run(Check);
+Check(DefaultBrowserContract.Parse(["--open-url","https://example.org/a?x=1&y=2#top"])=="https://example.org/a?x=1&y=2#top","Windows link preserves query and fragment");
+Check(DefaultBrowserContract.Parse(["--open-url","http://example.org"])=="http://example.org/","Windows HTTP link normalized");
+Check(DefaultBrowserContract.Parse(["--open-url","file:///C:/secret.html"])==null&&DefaultBrowserContract.Parse(["--open-url","javascript:alert(1)"])==null,"Windows external handler rejects non-web links");
+Check(DefaultBrowserContract.Parse(["--open-url","https://user:pass@example.org"])==null,"Windows handler rejects credential URLs");
+Check(DefaultBrowserContract.Parse(["--open-url","https://example.org/\nhi"])==null,"Windows handler rejects control characters");
+Check(DefaultBrowserContract.Parse(["--open-url","example.org"])==null,"Windows handler never interprets bare input as a search");
+Check(DefaultBrowserContract.Parse(["--open-url","https://example.org/","--other"])==null&&DefaultBrowserContract.Parse([])==null,"external invocation requires exact flag and one URI");
+Check(DefaultBrowserContract.Parse(["--open-url","https://example.org/"+new string('a',8192)])==null,"external URI bound");
+Check(DefaultBrowserContract.Command(@"C:\Program Files\Ash\Ash.exe")=="\"C:\\Program Files\\Ash\\Ash.exe\" --open-url \"%1\"","Windows handler quotes exe and URI");
+Check(DefaultBrowserContract.SettingsUri=="ms-settings:defaultapps?registeredAppMachine=Ash%20Browser","default settings link leaves Windows user in control");
 Check(ShortcutInput.Create("  Example  "," example.org ") is {Title:"Example",Url:"https://example.org/"},"shortcut accepts and trims a bare domain");
 Check(ShortcutInput.Create("Docs","https://example.org/a?q=two#top")?.Url=="https://example.org/a?q=two#top","shortcut preserves complete HTTPS URL");
 Check(ShortcutInput.Create("Local","http://localhost:8080/")?.Url=="http://localhost:8080/","shortcut allows explicit HTTP local address");
@@ -384,7 +394,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,18),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,19),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

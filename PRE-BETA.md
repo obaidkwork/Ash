@@ -1,0 +1,52 @@
+# Ash pre-beta release gate
+
+Do not call the developer preview a public beta until native Windows verification, compatibility and security gates are complete. First-launch onboarding polish follows this gate; it is not part of the current work. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
+
+## Current baseline
+
+- v0.1.19 (ff433eb) is a published unsigned developer preview. 310 cross-platform checks passed and the installer payload/hash were verified. Native Windows status: **pending**.
+- Default-browser integration, security hardening and documentation are in the next developer preview. Registry/IPC paths and WPF/WebView2 execution require Windows tests; source build and pure tests are not substitutes.
+
+## Native Windows reliability — pending
+
+- Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive. Verify correct application/uninstaller version and that setup requires explicit Install.
+- Simulated interrupted save and corrupt session using a disposable profile; confirm valid primary wins, newer complete orphan can recover and backup remains.
+- Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
+- Enable Performance → Sleep inactive tabs; type fictional form text and scroll in a quiet background tab. Wait five minutes, select it, verify form and scroll retained without reload. Test pinned, audio, navigation, download, lock and private exclusions, rapid selection and toggle off.
+- Live updater: select Check for updates, download, hash verified, explicitly install; test cancellation, checksum rejection with fixture, locked files, and unchanged user profile.
+
+## Website and extension compatibility — pending
+
+| Site or fixture | Native cases |
+| --- | --- |
+| Google Search and Wikipedia | Search, HTTP/HTTPS navigation, links, back/forward, scroll, tabs |
+| GitHub public pages | Deep links, release pages, intentional download |
+| YouTube public pages | Video/Shorts playback, audio, full screen/Escape |
+| Microsoft public services | Navigation; use disposable test login only if available |
+| Local fixture | New tab, popup opener, delayed download, permission denial |
+| Local unpacked MV3 fixture | Content script, service worker, storage, enable/disable, restart, removal, exclusion from private |
+| Drift unpacked | Minimized control, regular and Shorts PiP navigation |
+| Chrome Web Store and Edge Add-ons | Catalog only; direct installation not supported |
+
+Known limitations: Google or other identity providers may reject embedded browsers. User-initiated new tabs work by navigation; native popup opener/postMessage window behavior is not yet verified/supported. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
+
+### Local test fixture (no personal data)
+
+From the repository, serve `tests/fixtures/compat/site` with `python -m http.server 8765 --bind 127.0.0.1 --directory tests/fixtures/compat/site` and navigate Ash to `http://127.0.0.1:8765/`. Install the adjacent unpacked `tests/fixtures/compat/extension` folder through Ash's extension manager. The page reports whether the content script, worker and storage succeed. Disable/remove it and reload; repeat in private mode. Test explicit download acceptance/cancellation and a delayed download after switching tabs. Permission test should report denial. Stop the local server when finished.
+
+## Privacy/security — source review complete, native verification pending
+
+Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. The next preview adds a consent gate, bounded private cleanup retry and neutral connection icon. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned.
+
+## Windows default-browser integration — implementation completed; native validation pending
+
+- Install with approval and verify Ash Browser appears under Windows Settings → Apps → Default apps. Use Ash's menu to open that page; confirm Ash does not set defaults silently.
+- Choose Ash only in Windows Settings in the test VM. Open an HTTP and HTTPS link externally while closed and running (including minimized, private-only and locked-Space scenarios). A normal unlocked window must open the link without revealing a locked Space or writing to private history.
+- Verify invalid/oversized URL, local file, custom scheme and credentials are rejected. Ash registers HTTP/HTTPS only; local HTML association is not advertised.
+- Uninstall and confirm Ash-owned registration is removed without changing another browser's registration or editing Windows UserChoice directly. Restore the VM's previous default browser via Settings.
+
+## Documentation and website
+
+- Keep developer preview label; link the latest verified installer and checksum, system requirements, privacy, security and support.
+- Retain real screenshots, approved appearance interactions, third-party notices and truthful limitations. Validate mobile/desktop links and interactive controls after deployment.
+- When all gates pass, polish first-launch onboarding; only then request approval for public beta.

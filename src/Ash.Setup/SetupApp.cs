@@ -150,7 +150,11 @@ public static class SetupApp
     }
     static void Install(IProgress<(double Value,string Text)> progress)
     {
+        BrowserRegistration.EnsureNoConflict();
         bool hadExisting=Directory.Exists(InstallDir);
+        string? previousVersion;
+        using(var existingRegistration=Registry.LocalMachine.OpenSubKey(RegistryPath))
+            previousVersion=existingRegistration?.GetValue("DisplayVersion") as string;
         if(hadExisting)
         {
             if(!InstallerFiles.OwnsDirectory(InstallDir))throw new IOException("Program Files\\Ash already exists but is not owned by Ash setup. Nothing was changed.");
@@ -160,6 +164,7 @@ public static class SetupApp
         var stage=Path.Combine(ProgramFiles,"Ash.Stage-"+Guid.NewGuid().ToString("N"));
         var backup=Path.Combine(ProgramFiles,"Ash.Backup-"+Guid.NewGuid().ToString("N"));
         bool oldMoved=false,newMoved=false,committed=false,registrationStarted=false;
+        bool hadBrowserRegistration=BrowserRegistration.IsOwned();
         try
         {
             Directory.CreateDirectory(stage);
@@ -176,6 +181,7 @@ public static class SetupApp
             }
             InstallMoveRetry.DirectoryMove(stage,InstallDir);newMoved=true;
             registrationStarted=true;Register();
+            BrowserRegistration.Register(Path.Combine(InstallDir,"Ash.exe"));
             committed=true;
             if(oldMoved)try{Directory.Delete(backup,true);}catch(IOException){}catch(UnauthorizedAccessException){}
             progress.Report((100,"Ash is installed."));
@@ -186,6 +192,9 @@ public static class SetupApp
             {
                 if(newMoved&&InstallerFiles.OwnsDirectory(InstallDir))Directory.Delete(InstallDir,true);
                 if(oldMoved&&Directory.Exists(backup)&&!Directory.Exists(InstallDir))InstallMoveRetry.DirectoryMove(backup,InstallDir);
+                if(!hadBrowserRegistration&&registrationStarted)try{BrowserRegistration.Remove();}catch{}
+                if(hadExisting&&registrationStarted&&previousVersion!=null)
+                    try{using var restored=Registry.LocalMachine.OpenSubKey(RegistryPath,true);restored?.SetValue("DisplayVersion",previousVersion);}catch{}
                 if(!hadExisting&&registrationStarted){try{Registry.LocalMachine.DeleteSubKeyTree(RegistryPath,false);}catch{}try{if(File.Exists(Shortcut))File.Delete(Shortcut);}catch{}}
             }
             throw;
@@ -212,10 +221,12 @@ public static class SetupApp
             progress.Report((65,"Removing Windows registration…"));
             if(File.Exists(Shortcut))File.Delete(Shortcut);
             Registry.LocalMachine.DeleteSubKeyTree(RegistryPath,false);
+            BrowserRegistration.Remove();
         }
         catch
         {
             if(!Directory.Exists(InstallDir))InstallMoveRetry.DirectoryMove(removed,InstallDir);
+            try{Register();BrowserRegistration.Register(Path.Combine(InstallDir,"Ash.exe"));}catch{}
             throw;
         }
         Directory.Delete(removed,true);
