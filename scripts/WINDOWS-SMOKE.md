@@ -129,3 +129,10 @@ Use a Windows 11 x64 test computer, current Edge WebView2 Evergreen Runtime, an 
 - Inspect caret, selection, text alignment and spacing with Dark/Light and Glass off/on, at 100%, 125% and 150% DPI. Use a long address, arrow keys, Home/End, Ctrl+A, tab between fields, Backspace and Delete. Ensure no clipping or focus stealing.
 - Try empty name, empty or malformed address, non-web scheme, credentials, and incomplete https://; error stays inline and preserves both fields. Correct the address and save. Cancel/Escape leaves the collection unchanged.
 - Repeat from shortcut folder → Add site, Manage shortcuts → Add website, and Manage bookmarks; confirm destination and persistence. Create shortcut folder and verify the shared name field.
+
+## Pinned tab favicon (0.1.18)
+
+- Pin three sites with declared large PNG/ICO/touch icons; resize through all six supported tile shapes. Compare the large tile icon with source artwork at 100%, 125%, 150% and 200% Windows scaling and move between monitors.
+- Reopen a Space containing inactive pinned tabs: icons should refresh when the sidebar is open without loading their sites. A 16px-only fallback should remain centered and not be magnified.
+- Test Dark and Light themed assets, ordinary tab row icon, icon-only pin, wide/tall pin, and restart offline. Ordinary tab artwork and unrelated dynamic favicon updates should remain independent.
+- In a private window or locked Space, no anonymous pinned favicon discovery; existing locked contents remain concealed.

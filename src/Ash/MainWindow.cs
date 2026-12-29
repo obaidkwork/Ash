@@ -401,7 +401,7 @@ public sealed partial class MainWindow : Window
         bool horizontal=height==1&&width>1;
         var inner=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Orientation=horizontal?Orientation.Horizontal:Orientation.Vertical};
         double iconSize=width==1||height==1?24:36;
-        FrameworkElement icon=string.IsNullOrEmpty(tab.Url)?Glyph("newtab",Muted,iconSize):SiteIcon(tab.Url,iconSize,false,tab.Id);
+        FrameworkElement icon=string.IsNullOrEmpty(tab.Url)?Glyph("newtab",Muted,iconSize):SiteIcon(tab.Url,iconSize,false,tab.Id,pinned:true);
         inner.Children.Add(icon);
         if(height>1||horizontal)
         {
@@ -1037,29 +1037,35 @@ public sealed partial class MainWindow : Window
         }
         button.ContextMenuOpening+=(_,e)=>{e.Handled=true;OpenMenu(ShortcutMenu(s),button);};button.ContextMenu=ShortcutMenu(s);shortcutDrag.Bind(button,state.Shortcuts,s,true,OnShortcutsChanged);return button;
     }
-    FrameworkElement SiteIcon(string url,double size,bool fetch=true,Guid? tabId=null)
+    FrameworkElement SiteIcon(string url,double size,bool fetch=true,Guid? tabId=null,bool pinned=false)
     {
         var holder=new ContentControl{Width=size,Height=size,UseLayoutRounding=true,SnapsToDevicePixels=true,HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
         void Refresh()
         {
             var image=siteIcons.Find(url)??(tabId.HasValue?favicons.GetValueOrDefault(tabId.Value):null);
-            holder.Content=image==null?Glyph("globe",Muted,size*.82):FaviconPresentation.Create(image,size,siteIcons.NeedsContrastPlate(image)?siteIcons.ContrastPlate:null);
+            if(pinned)image=siteIcons.FindPinned(url,image);
+            var dpi=VisualTreeHelper.GetDpi(holder);
+            holder.Content=image==null?Glyph("globe",Muted,size*.82):FaviconPresentation.Create(image,size,siteIcons.NeedsContrastPlate(image)?siteIcons.ContrastPlate:null,pinned?Math.Max(dpi.DpiScaleX,dpi.DpiScaleY):null);
         }
         void Updated(string origin)
         {
             if(!holder.IsLoaded||closing||lockedSpace||!SiteIcons.SameOrigin(origin,url))return;
             if(Dispatcher.CheckAccess())Refresh();else Dispatcher.BeginInvoke((Action)Refresh);
         }
+        void MonitorDpiChanged(object sender,DpiChangedEventArgs e)
+        {if(holder.IsLoaded&&!closing&&!lockedSpace)Dispatcher.BeginInvoke((Action)Refresh);}
         holder.Loaded+=async(_,_)=>{
-            siteIcons.Changed-=Updated;siteIcons.Changed+=Updated;Refresh();
-            if(fetch&&!isPrivate&&!lockedSpace)
+            siteIcons.Changed-=Updated;siteIcons.Changed+=Updated;
+            if(pinned){DpiChanged-=MonitorDpiChanged;DpiChanged+=MonitorDpiChanged;}
+            Refresh();
+            if((fetch||pinned)&&!isPrivate&&!lockedSpace)
             {
                 var theme=siteIcons.Theme;
-                await siteIcons.Fetch(url);
+                if(pinned)await siteIcons.FetchPinned(url);else await siteIcons.Fetch(url);
                 if(holder.IsLoaded&&!closing&&!lockedSpace&&theme==siteIcons.Theme)Refresh();
             }
         };
-        holder.Unloaded+=(_,_)=>siteIcons.Changed-=Updated;Refresh();return holder;
+        holder.Unloaded+=(_,_)=>{siteIcons.Changed-=Updated;if(pinned)DpiChanged-=MonitorDpiChanged;};Refresh();return holder;
     }
     void AddShortcut(Shortcut? folder)
     {

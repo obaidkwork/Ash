@@ -24,7 +24,7 @@ internal sealed class SiteIcons
     public string Theme=>theme;
     // Raised for the changed canonical origin and only for the receiver's current theme.
     public event Action<string>? Changed;
-    readonly record struct Key(string Origin,string Theme);
+    readonly record struct Key(string Origin,string Theme,bool Pinned=false);
     sealed record Entry(BitmapSource Image,string Fingerprint,DateTime Stamp,long Revision,string? RuntimeFingerprint=null);
     sealed class Cache
     {
@@ -89,9 +89,16 @@ internal sealed class SiteIcons
         }catch{return new(false,false);}
     }
     public Brush ContrastPlate=>theme=="Light"?Brushes.DarkSlateGray:Brushes.WhiteSmoke;
-    Key? KeyFor(string url,string? forTheme=null)=>Origin(url) is string origin?new Key(origin,NormalizeTheme(forTheme??theme)):null;
-    string FileFor(Key key)=>Path.Combine(directory,"Favicons",key.Theme.ToLowerInvariant(),Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.Origin)))+".png");
+    Key? KeyFor(string url,string? forTheme=null,bool pinned=false)=>Origin(url) is string origin?new Key(origin,NormalizeTheme(forTheme??theme),pinned):null;
+    string FileFor(Key key)=>Path.Combine(directory,key.Pinned?"PinnedFavicons":"Favicons",key.Theme.ToLowerInvariant(),Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.Origin)))+".png");
     public ImageSource? Find(string url)=>KeyFor(url) is Key key?Find(key)?.Image:null;
+    public ImageSource? FindPinned(string url,ImageSource? regular)
+    {
+        var large=KeyFor(url,pinned:true) is Key key?Find(key)?.Image:null;
+        if(large==null)return regular;
+        if(regular is not BitmapSource ordinary)return large;
+        return SiteIconDiscovery.PreferPinned(large.PixelWidth,large.PixelHeight,ordinary.PixelWidth,ordinary.PixelHeight)?large:regular;
+    }
     Entry? Find(Key key)
     {
         if(cache.Memory.TryGetValue(key,out var value))return value;
@@ -99,11 +106,11 @@ internal sealed class SiteIcons
         try
         {
             var path=FileFor(key);if(!File.Exists(path)||new FileInfo(path).Length>MaxIconBytes)return null;
-            using var stream=File.OpenRead(path);var bitmap=Decode(stream,out var fingerprint);
+            using var stream=File.OpenRead(path);var bitmap=Decode(stream,out var fingerprint,key.Pinned);
             return cache.Memory[key]=new(bitmap,fingerprint,File.GetLastWriteTimeUtc(path),++cache.Revision);
         }catch{return null;}
     }
-    static BitmapSource Decode(Stream stream,out string fingerprint)
+    static BitmapSource Decode(Stream stream,out string fingerprint,bool pinned=false)
     {
         if(stream.CanSeek){stream.Position=0;if(stream.Length>MaxIconBytes)throw new IOException("Favicon is too large.");}
         // WPF's lazy decoders need a seekable stream. Copy bounded data before decoding so
@@ -116,7 +123,7 @@ internal sealed class SiteIcons
         var decoder=BitmapDecoder.Create(input,BitmapCreateOptions.PreservePixelFormat|BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
         if(decoder is not (PngBitmapDecoder or IconBitmapDecoder or JpegBitmapDecoder or GifBitmapDecoder or BmpBitmapDecoder))throw new IOException("Unsupported favicon image.");
         var frame=decoder.Frames.Where(f=>f.PixelWidth>0&&f.PixelHeight>0&&f.PixelWidth<=1024&&f.PixelHeight<=1024)
-            .OrderBy(f=>Math.Abs(Math.Min(f.PixelWidth,f.PixelHeight)-64)+(Math.Min(f.PixelWidth,f.PixelHeight)<24?96:0)).FirstOrDefault();
+            .OrderBy(f=>pinned?SiteIconDiscovery.PinnedRasterScore(Math.Min(f.PixelWidth,f.PixelHeight)):Math.Abs(Math.Min(f.PixelWidth,f.PixelHeight)-64)+(Math.Min(f.PixelWidth,f.PixelHeight)<24?96:0)).FirstOrDefault();
         if(frame==null)throw new IOException("Invalid favicon dimensions.");
         var factor=Math.Min(1,128d/Math.Max(frame.PixelWidth,frame.PixelHeight));
         BitmapSource bitmap=factor<1?new TransformedBitmap(frame,new ScaleTransform(factor,factor)):frame;
@@ -188,15 +195,18 @@ internal sealed class SiteIcons
         }
         return kept;
     }
-    public Task<ImageSource?> Fetch(string url,bool refresh=false)
+    public Task<ImageSource?> FetchPinned(string url)=>Fetch(url,pinned:true);
+    static bool NeedsUpgrade(BitmapSource bitmap,bool pinned)=>pinned?
+        SiteIconDiscovery.NeedsPinnedUpgrade(bitmap.PixelWidth,bitmap.PixelHeight):NeedsSharper(bitmap);
+    public Task<ImageSource?> Fetch(string url,bool refresh=false,bool pinned=false)
     {
-        if(KeyFor(url) is not Key key)return Task.FromResult<ImageSource?>(null);
+        if(KeyFor(url,pinned:pinned) is not Key key)return Task.FromResult<ImageSource?>(null);
         var existing=Find(key);
         if(!persistent)return Task.FromResult<ImageSource?>(existing?.Image);
         if(cache.Pending.TryGetValue(key,out var pending))return pending;
-        bool qualityOnly=!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor&&NeedsSharper(existing.Image);
+        bool qualityOnly=!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor&&NeedsUpgrade(existing.Image,key.Pinned);
         if(!refresh&&existing!=null&&DateTime.UtcNow-existing.Stamp<FreshFor&&!qualityOnly)return Task.FromResult<ImageSource?>(existing.Image);
-        if(!refresh&&cache.Failed.TryGetValue(key,out var failed)&&DateTime.UtcNow-failed<(qualityOnly?FreshFor:RetryAfter))return Task.FromResult<ImageSource?>(existing?.Image);
+        if(!refresh&&cache.Failed.TryGetValue(key,out var failed)&&DateTime.UtcNow-failed<(qualityOnly||key.Pinned?FreshFor:RetryAfter))return Task.FromResult<ImageSource?>(existing?.Image);
         var completion=new TaskCompletionSource<ImageSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
         cache.Pending[key]=completion.Task;
         _=FetchCore(key,existing,qualityOnly,completion);
@@ -217,9 +227,10 @@ internal sealed class SiteIcons
                 // Login redirects can be to a completely different product. Prefer the
                 // original site's conventional favicon before unrelated destination art.
                 if(document is not null&&document.Value.Final.IdnHost!=origin.IdnHost)candidates.Add(new Uri(origin,"/favicon.ico"));
-                if(document is not null&&document.Value.Body.Length>0)
-                    candidates.AddRange(SiteIconDiscovery.Candidates(DecodeHtml(document.Value.Body,document.Value.Charset),document.Value.Final,key.Theme=="Dark").Take(4));
-                if(document is not null)candidates.Add(new Uri(document.Value.Final.GetLeftPart(UriPartial.Authority)+"/favicon.ico"));
+                bool useDocument=document is not null&&(!key.Pinned||SiteIconDiscovery.SameLandingHost(origin,document.Value.Final));
+                if(useDocument&&document!.Value.Body.Length>0)
+                    candidates.AddRange(SiteIconDiscovery.Candidates(DecodeHtml(document.Value.Body,document.Value.Charset),document.Value.Final,key.Theme=="Dark",key.Pinned).Take(key.Pinned?6:4));
+                if(useDocument)candidates.Add(new Uri(document!.Value.Final.GetLeftPart(UriPartial.Authority)+"/favicon.ico"));
             }catch{ /* The site may block anonymous HTML; still try its own favicon endpoint. */ }
             candidates.Add(new Uri(origin,"/favicon.ico"));
             BitmapSource? best=qualityOnly?existing?.Image:null;
@@ -235,17 +246,18 @@ internal sealed class SiteIcons
                     var result=await Get(origin,candidate,key.Theme,false,perImage.Token);
                     if(result is null)continue;
                     using var stream=new MemoryStream(result.Value.Body,false);
-                    var bitmap=Decode(stream,out var fingerprint);
+                    var bitmap=Decode(stream,out var fingerprint,key.Pinned);
                     if(Find(key)?.Revision!=expectedRevision)break;
-                    if(best!=null&&(!IsSharper(bitmap,best)||!SameArtwork(bitmap,best)))continue;
+                    if(key.Pinned&&existing!=null&&IsSharper(existing.Image,bitmap))continue;
+                    if(best!=null&&(!IsSharper(bitmap,best)||(!key.Pinned&&!SameArtwork(bitmap,best))))continue;
                     best=bitmap;bestFingerprint=fingerprint;
-                    if(!NeedsSharper(bitmap))break;
+                    if(!NeedsUpgrade(bitmap,key.Pinned))break;
                 }catch{ /* Try the next valid declared image or /favicon.ico. */ }
             }
             if(Find(key)?.Revision==expectedRevision)
             {
                 if(best!=null&&bestFingerprint!=null&&(!qualityOnly||bestFingerprint!=existing?.Fingerprint))Save(key,best,bestFingerprint);
-                if(best==null||NeedsSharper(best))cache.Failed[key]=DateTime.UtcNow;
+                if(best==null||NeedsUpgrade(best,key.Pinned))cache.Failed[key]=DateTime.UtcNow;
             }
         }
         catch{if(Find(key)?.Revision==expectedRevision)cache.Failed[key]=DateTime.UtcNow;}

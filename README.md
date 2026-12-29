@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.17
+# Ash — developer preview 0.1.18
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -39,6 +39,12 @@ The original approved concept images are retained in [design/](design/).
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. Your browsing data and preferences remain in your local user profile.
 
 This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The Windows GUI, elevation, installation and upgrade still require native Windows testing. **The executables were successfully cross-compiled for Windows x64, not launched in Windows.**
+
+## What’s new in 0.1.18
+
+- Pinned bento tiles now discover the site's higher-resolution declared raster icons (including large touch icons) independently of ordinary tab favicons. Theme-specific results are stored in a separate cache and refresh on loaded pinned tiles, without opening their pages.
+- Prefer sufficiently large ICO frames, retain sharper artwork, and never stretch a small fallback beyond its available physical pixels. Icon sizes adapt to monitor DPI; normal tab and shortcut icons retain their existing behavior.
+- 286 automated checks passed and Windows x64 cross-build. Native Windows presentation still requires validation; see [pinned icon QA](scripts/WINDOWS-SMOKE.md#pinned-tab-favicon-0018).
 
 ## What’s new in 0.1.17
 

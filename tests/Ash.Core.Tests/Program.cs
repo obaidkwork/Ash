@@ -235,6 +235,23 @@ try{
  Check(locked.Pin!=null&&locked.Pin.Verify("0074")&&locked.Tabs[0].Pinned&&locked.Tabs[0].AutoStart&&back.History.Count==2&&!back.PasswordSavingEnabled,"PIN, pins, visits and password preference round trip");
  Check(!File.ReadAllText(featureStore.PathName).Contains("private.example"),"private visit never persisted");
 }finally{Directory.Delete(featureDir,true);}
+// Dedicated pinned-tile art should never trade a sharp regular favicon for smaller art.
+Check(SiteIconDiscovery.PinnedDisplaySize(16,16,36,1)==16,"pin does not magnify 16px favicon");
+Check(SiteIconDiscovery.PinnedDisplaySize(16,16,36,2)==8,"pin does not magnify bitmap at 200 percent scaling");
+Check(SiteIconDiscovery.PinnedDisplaySize(48,48,36,1.5)==32,"pin caps physical pixels at fractional DPI");
+Check(SiteIconDiscovery.PinnedDisplaySize(96,96,36,2)==36,"sharp pin retains designed large size");
+Check(SiteIconDiscovery.PinnedDisplaySize(128,128,24,2)==24,"small pin keeps designed icon size");
+Check(SiteIconDiscovery.NeedsPinnedUpgrade(64,64)&&!SiteIconDiscovery.NeedsPinnedUpgrade(96,96),"dedicated pin resolution target");
+Check(SiteIconDiscovery.PinnedRasterScore(256)<SiteIconDiscovery.PinnedRasterScore(64),"large ICO frame beats 64px for pins");
+Check(SiteIconDiscovery.PinnedRasterScore(128)<SiteIconDiscovery.PinnedRasterScore(192),"prefer 128px among high-resolution frames");
+Check(SiteIconDiscovery.PreferPinned(128,128,16,16)&&!SiteIconDiscovery.PreferPinned(16,16,64,64)&&!SiteIconDiscovery.PreferPinned(64,64,64,64),"prefer dedicated pinned artwork only if sharper");
+var pinPage=new Uri("https://example.test/");
+const string pinHtml="<link rel='icon' sizes='16x16' href='/small.ico'><link rel='apple-touch-icon' sizes='180x180' href='/touch.png'><link rel='icon' sizes='64x64' href='/tab.png'>";
+Check(SiteIconDiscovery.Candidates(pinHtml,pinPage,true,true).First().AbsolutePath=="/touch.png","pinned icon discovery favors large site-provided touch art");
+Check(SiteIconDiscovery.Candidates(pinHtml,pinPage,true).First().AbsolutePath=="/tab.png","ordinary tab favicon ranking stays unchanged");
+Check(SiteIconDiscovery.Candidates("<link rel='apple-touch-icon' sizes='180x180' href='/touch.png'><link rel='icon' sizes='128x128' media='(prefers-color-scheme:dark)' href='/dark.png'>",pinPage,true,true).First().AbsolutePath=="/dark.png","pinned theme-specific sharp asset wins");
+Check(SiteIconDiscovery.Candidates("<link rel='icon' sizes='64x64' href='/standard.png'><link rel='icon' sizes='256x256' href='/large.png'>",pinPage,true,true).First().AbsolutePath=="/large.png","pinned large raster beats smaller tab bitmap");
+Check(SiteIconDiscovery.SameLandingHost(pinPage,new Uri("https://www.example.test/"))&&!SiteIconDiscovery.SameLandingHost(pinPage,new Uri("https://login.example.net/")),"pin discovery avoids unrelated redirected landing artwork");
 // Site-declared themed favicon selection, rejecting inert/invalid and unsupported SVG links.
 var baseSite=new Uri("https://example.test/sub/page");
 var iconsHtml="""<head><link rel="icon" href="/generic.ico"><link rel="icon" media="(prefers-color-scheme: dark)" href="/dark.png"><link rel="icon" media="(prefers-color-scheme: light)" href="/light.png"></head>""";
@@ -344,7 +361,7 @@ Console.WriteLine($"{count} tests passed.");
 if(args.Contains("--live-update-test"))
 {
     using var updater=new UpdaterClient();using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var release=await updater.Check(new Version(0,1,16),deadline.Token)??throw new Exception("No newer compatible public installer.");
+    var release=await updater.Check(new Version(0,1,17),deadline.Token)??throw new Exception("No newer compatible public installer.");
     Console.WriteLine($"GitHub selected Ash {release.Version} / {release.AssetName} / {release.Size} bytes");
     var tmp=Path.Combine(Path.GetTempPath(),"ash-live-update-"+Guid.NewGuid().ToString("N"));
     try

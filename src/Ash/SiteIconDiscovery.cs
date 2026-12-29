@@ -10,6 +10,24 @@ public static class SiteIconDiscovery
     // 64 source pixels cover even the larger sidebar tiles on a scaled display.
     // Never replace a genuinely different live favicon just to get more pixels.
     public const int SharpPixels=64;
+    public const int PinnedSharpPixels=96;
+    public static bool NeedsPinnedUpgrade(int width,int height)=>Math.Min(width,height)<PinnedSharpPixels;
+    public static int PinnedRasterScore(int size)=>size>=PinnedSharpPixels?
+        Math.Abs(size-128):1000+128-size;
+    // Raster artwork may always be reduced, but never enlarge a 16px source to
+    // fill the 36-DIP bento tile (especially on a 150–200% monitor).
+    public static double PinnedDisplaySize(int width,int height,double requested,double scale)
+    {
+        if(width<=0||height<=0||requested<=0||!double.IsFinite(scale)||scale<=0)return 0;
+        return Math.Min(requested,Math.Max(width,height)/scale);
+    }
+    public static bool PreferPinned(int width,int height,int regularWidth,int regularHeight)=>
+        Math.Min(width,height)>Math.Min(regularWidth,regularHeight);
+    public static bool SameLandingHost(Uri origin,Uri document)
+    {
+        static string Host(Uri uri)=>uri.IdnHost.StartsWith("www.",StringComparison.OrdinalIgnoreCase)?uri.IdnHost[4..]:uri.IdnHost;
+        return string.Equals(Host(origin),Host(document),StringComparison.OrdinalIgnoreCase);
+    }
     public static bool NeedsSharper(int width,int height)=>Math.Min(width,height)<SharpPixels;
     public static bool IsSharper(int width,int height,int oldWidth,int oldHeight)=>
         Math.Min(width,height)>Math.Min(oldWidth,oldHeight)&&Math.Max(width,height)>=Math.Max(oldWidth,oldHeight);
@@ -81,7 +99,7 @@ public static class SiteIconDiscovery
         if(schemes.Length>1)return 1;
         return schemes[0]==(dark?"dark":"light")?2:0;
     }
-    public static IReadOnlyList<Uri> Candidates(string html,Uri document,bool dark)
+    public static IReadOnlyList<Uri> Candidates(string html,Uri document,bool dark,bool pinned=false)
     {
         if(html.Length>384*1024)html=html[..(384*1024)];
         try
@@ -113,10 +131,16 @@ public static class SiteIconDiscovery
                 var sizes=Sizes.Matches(attrs.GetValueOrDefault("sizes")??"").Select(m=>Math.Min(int.Parse(m.Groups["width"].Value),int.Parse(m.Groups["height"].Value))).ToArray();
                 // Prefer an image close to 64 physical px, but prefer bigger raster art over
                 // magnifying a tiny 16px bitmap.
-                int score=sizes.Length==0?64:sizes.Min(size=>Math.Abs(size-64)+(size<24?96:0));
+                int score=sizes.Length==0?(pinned?500:64):sizes.Min(size=>pinned?PinnedRasterScore(size):Math.Abs(size-64)+(size<24?96:0));
                 choices.Add((url,mediaRank,relRank,score,choices.Count));
             }
-            return choices.OrderByDescending(x=>x.Media).ThenByDescending(x=>x.Rel).ThenBy(x=>x.Size).ThenByDescending(x=>x.Order).Select(x=>x.Url).Distinct().Take(6).ToArray();
+            var themed=choices.OrderByDescending(x=>x.Media);
+            // Large tiles may use a site's own high-resolution touch icon even
+            // when it intentionally has a different background from its tab icon.
+            // Ordinary tab icon ranking remains unchanged.
+            return (pinned?themed.ThenBy(x=>x.Size).ThenByDescending(x=>x.Rel):
+                themed.ThenByDescending(x=>x.Rel).ThenBy(x=>x.Size))
+                .ThenByDescending(x=>x.Order).Select(x=>x.Url).Distinct().Take(6).ToArray();
         }
         catch(RegexMatchTimeoutException){return [];}
     }
