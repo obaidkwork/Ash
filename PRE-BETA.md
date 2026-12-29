@@ -4,8 +4,8 @@ Do not call the developer preview a public beta until native Windows verificatio
 
 ## Current baseline
 
-- v0.1.19 (ff433eb) is a published unsigned developer preview. 310 cross-platform checks passed and the installer payload/hash were verified. Native Windows status: **pending**.
-- Default-browser integration, security hardening and documentation are in the next developer preview. Registry/IPC paths and WPF/WebView2 execution require Windows tests; source build and pure tests are not substitutes.
+- [v0.1.20](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) (9b549ce) is the published unsigned test preview. 320 cross-platform checks passed and the Windows x64 setup payload and published SHA-256 were verified. Native Windows status: **pending**.
+- v0.1.19 is the prior version for upgrade tests. Default-browser registration, URL handoff, WPF/WebView2 execution and native compatibility still require Windows tests; source builds and pure tests are not substitutes.
 
 ## Native Windows reliability — pending
 

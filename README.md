@@ -247,7 +247,7 @@ Session data is saved under `%LOCALAPPDATA%\AshBrowser\` rather than the executa
 
 ## Verification and remaining work
 
-Cloud baseline: Windows x64 self-contained cross-publish with .NET SDK 10.0.405 and a passing cross-platform console test suite. These do not establish native Windows launch, UI, performance, compatibility, install, upgrade or uninstall success. See `tests/Ash.Core.Tests`, `scripts/WINDOWS-SMOKE.md` and the [pre-beta gate](PRE-BETA.md).
+Cloud baseline (December 29, 2026): v0.1.20 Windows x64 self-contained cross-publish with .NET SDK 10.0.405 and 320 passing cross-platform console checks; [release](https://github.com/obaidkwork/Ash/releases/tag/v0.1.20) payload and published SHA-256 verified. These do not establish native Windows launch, UI, performance, compatibility, install, upgrade or uninstall success. See `tests/Ash.Core.Tests`, `scripts/WINDOWS-SMOKE.md` and the [pre-beta gate](PRE-BETA.md).
 
 Before calling this a working Windows daily-use browser, complete the smoke checklist in `scripts/WINDOWS-SMOKE.md` on Windows. Then prioritize browser focus/keyboard and navigation correctness, real favicons/shortcut presentation, security/permission UX, performance/restore, downloads and extension compatibility. This repository is the public source baseline. Windows test builds are published as [GitHub prereleases](https://github.com/obaidkwork/Ash/releases); native Windows smoke testing is still pending. Third-party notices and licenses are in `third-party/`. A separate license for Ash’s own code has not been selected.
 
