@@ -77,6 +77,21 @@ Obaid-VM, installed Ash v0.1.28, Windows 11 Pro x64 build 26300, WebView2 159.0.
 
 Native PiP toolbar media-action Previous/Next buttons were not independently operated (separate runtime-window access was unavailable), and site-specific YouTube Shorts/Instagram/TikTok/Facebook adapters/DRM are not covered by the synthetic feed. Direct Chrome Web Store/Edge Add-ons installation and extension action popup APIs remain unsupported. No new binary published. Test windows and fixture server closed; original full profile restored and session.json SHA-256 verified unchanged.
 
+### Native certificate and permission-denial retest — 2026-12-30
+
+Obaid-VM, installed v0.1.28, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. A separate synthetic profile and two loopback servers were used. The HTTPS server used a generated self-signed certificate with correct localhost/127.0.0.1 SAN, valid dates and server-auth usage; it was never imported into Windows trust stores. Permission callbacks reported result codes only; no media, location coordinates, real credentials or private data were captured or stored.
+
+| Case | Observed result |
+| --- | --- |
+| Geolocation | Pass: browser returned error 1 (permission denied), no coordinates. |
+| Notifications | Pass: request resolved to `denied`; no notification shown. |
+| Camera and microphone | Partial: both requests returned `NotFoundError` on the VM, so no devices were accessed. This does not independently prove Ash's denial handler when a usable device exists; retain as outstanding native coverage. |
+| Untrusted HTTPS from an existing HTTP page | Security pass: TLS handshake rejected with certificate-unknown alert, no HTTPS document GET and no exception/continue control. **Presentation defect:** the old HTTP page and address remained visible with title “Page unavailable,” rather than a clear explanation that the attempted certificate was rejected. |
+| Untrusted HTTPS typed in a fresh tab | Security pass: the TLS handshake was rejected and no HTTPS document GET occurred. **Presentation defect:** the tab reverted to “New tab,” losing the requested URL and error explanation. |
+| History and cleanup | Pass: only the initial HTTP fixture was recorded in history; no untrusted HTTPS entry. Certificate absent from user/machine root stores before and after. Original browser profile restored with identical session.json hash, test windows and server closed. |
+
+The rejection policy prevented both untrusted loads. Improve the native certificate-error UI and attempted-address tracking before promotion; do not offer a bypass or weaken trust validation. A real camera/microphone denial retest requires available test devices or isolated runtime instrumentation. No binary or security settings changed.
+
 ## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
@@ -233,9 +248,9 @@ Known limitations: Google or other identity providers may reject embedded browse
 
 From the repository, run `python tests/fixtures/compat/serve.py` to serve the loopback fixture with a real attachment response and navigate Ash to `http://127.0.0.1:8765/`. Install the adjacent unpacked `tests/fixtures/compat/extension` folder through Ash's extension manager. The page reports whether the content script, worker and storage succeed. Disable/remove it and reload; repeat in private mode. Test explicit download acceptance/cancellation, navigational attachment title/connection retention, the fullscreen panel and Escape, and a delayed download after switching tabs. Permission test should report denial. Stop the local server when finished.
 
-## Privacy/security — source review complete, native verification pending
+## Privacy/security — source review complete, partial native verification
 
-Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. Version 0.1.20 implemented a consent gate, bounded private cleanup retry and neutral connection icon; native validation of these changes remains pending. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned. The Obaid K. publisher name in Installed Apps and executable metadata does not establish a verified code-signing identity.
+Source review identified automatic foreground downloads without consent, cleanup of temporarily locked private data, and a misleading green HTTPS lock cue. Version 0.1.20 implemented a consent gate, bounded private cleanup retry and neutral connection icon; native download and private-session checks are recorded above. v0.1.28 rejected a local untrusted certificate and location/notification permissions; improve the certificate failure presentation and independently verify camera/microphone denial with available devices. Existing default-deny permissions, certificate cancellation, external scheme restrictions, updater hash verification and profile isolation remain intact. Test all of these natively; verify no automatic file execution, no plaintext secret collection, no private metadata in the normal session, no extension activity in private, and private downloads retained separately. Space PINs are visual locks, not encryption. Installer remains unsigned. The Obaid K. publisher name in Installed Apps and executable metadata does not establish a verified code-signing identity.
 
 ## Windows default-browser integration — core native dispatch passed; edge cases pending
 
