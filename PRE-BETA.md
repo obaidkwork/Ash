@@ -121,6 +121,21 @@ Obaid-VM, Windows 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, DPI 96 (13
 
 All original tabs and sidebar state were restored, Ash closed, and both loopback diagnostic servers stopped. No crash observed. Do not declare static fullscreen rendering fully fixed; next compare physical display and remote capture on the static fixture, or develop a bounded post-resize presentation refresh only if a real display defect is confirmed. Further private/locked/background fullscreen, other displays and DPI remain untested.
 
+### Native protected-tab sleeping regression (v0.1.30) — 2026-12-30
+
+Obaid-VM, Windows 11 Pro x64 build 26300.10251, WebView2 159.0.4402.78, 96 DPI. A scratch-only diagnostic was cross-built with the pinned SDK from published source `3253d76b625b698eb849e99dcd93afd800372450` (v0.1.30); the sleeping/resource logic remained unchanged. The diagnostic added an isolated entry point, assertions and a test-only elapsed-eligibility timestamp injection to exercise the five-minute boundary quickly against actual WebView2 `IsSuspended` state. The earlier v0.1.28 native test below covers real elapsed five-minute timing. This run used only synthetic loopback pages and a separate disposable profile; the installed app and original profile were unchanged.
+
+| Native behavior | Outcome |
+| --- | --- |
+| Eligible quiet background tab; pinned and selected tabs | Quiet suspended; pinned and selected stayed awake. |
+| Active audio and ongoing navigation | Engine reported audio playback; both protected tabs remained awake. |
+| Disable/re-enable sleeping | Disabling immediately resumed a suspended quiet tab; re-enabling permitted it to sleep again. |
+| Retention and switching | Fictional form value and scroll position (650 px) retained; one quiet-page GET; rapid selection during a pending suspension left the active tab awake, and rapid switching reset grace. |
+| Active download | Controlled slow local attachment, explicit diagnostic consent to scratch destination; active download resumed a sleeping page and protected same-Space background tabs. Cancellation released the guard; sleep could resume. |
+| Space lock and private window | Locking resumed a previously suspended page and blocked further suspension. Native InPrivate profile remained awake even with the test-only sleep flag enabled. |
+
+**17 passed, 0 failed, 0 skipped.** No source/product changes or new release. Diagnostic exited, fixture server stopped; the installed executable remained v0.1.30 and original session hash was unchanged. The test harness exited immediately after closing the private window; private-folder removal timing is not asserted here (separate native cleanup tests above/below). This does not constitute a RAM/CPU benchmark or a universal website performance claim.
+
 ### Native tab-sleeping retest — 2026-12-30
 
 Obaid-VM, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. A diagnostic-only scratch copy was cross-built from v0.1.28 source `f07e69bf1a9321cef0cf805bbd3446f903734134` with the original five-minute grace period and sleeping logic unchanged. Only an isolated test entry point and runtime-state logging/assertions were added; the installed application and existing profile remained untouched. Two separate disposable profiles and a loopback-only static fixture ran the enabled and disabled cases concurrently for 315 seconds.
@@ -132,7 +147,7 @@ Obaid-VM, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. A diagnostic-o
 | Sleeping disabled, quiet background tab | Pass: `IsSuspended` was false at the 315-second checkpoint. |
 | Resume and document retention | Pass for both quiet tabs: after normal selection, `IsSuspended` was false, the same WebView was retained, fictional input “Ash QA retained”, scrollY 1200 and document timeOrigin were unchanged. The loopback log contained one GET per fixture page and no document reload on selection. |
 
-Both diagnostic cases reported PASS; the scratch app exited and the loopback fixture was stopped. No new release was published. Direct native suspension and resumption are verified for the tested quiet/pinned/disabled cases on this runtime; audio, navigation, downloading, locked/private Space exclusions, rapid selection and toggling sleep off while suspended remain separate native regression cases.
+Both diagnostic cases reported PASS; the scratch app exited and the loopback fixture was stopped. No new release was published. Direct native suspension and resumption are verified for the tested quiet/pinned/disabled cases on this runtime; at the time, audio, navigation, downloading, locked/private Space exclusions, rapid selection and toggling sleep off while suspended remained separate regression cases (now checked in the v0.1.30 diagnostic above).
 
 ### Native locked-Space external dispatch and URL validation — 2026-12-30
 
