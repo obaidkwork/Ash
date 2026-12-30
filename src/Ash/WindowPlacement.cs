@@ -36,6 +36,10 @@ public static class RestoredWindowPlacement
 public static class WindowFramePolicy
 {
     public const double RestoredRadius=12;
+    public const double PageInset=6;
+    public const double PageRadius=12;
+    // Concentric arcs have the same center: outer radius equals page radius plus inset.
+    public const double MainWindowRadius=PageRadius+PageInset;
     public static bool ShowBorder(bool maximized,bool immersive)=>!maximized&&!immersive;
     public static double Radius(bool maximized,bool immersive)=>ShowBorder(maximized,immersive)?RestoredRadius:0;
 }

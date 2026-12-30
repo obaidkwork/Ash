@@ -113,6 +113,7 @@ var restoredPopup=new BrowserState();restoredPopup.Workspaces[0].Tabs[0].Url="ab
 Check(restoredPopup.Workspaces[0].Tabs[0].Url==""&&restoredPopup.Workspaces[0].Tabs[0].Title=="New tab","blank popup restores as ordinary new tab, not live opener");
 
 Check(WindowFramePolicy.Radius(false,false)==12&&WindowFramePolicy.ShowBorder(false,false),"normal window has one rounded 12-DIP frame");
+Check(WindowFramePolicy.MainWindowRadius==18&&WindowFramePolicy.MainWindowRadius-WindowFramePolicy.PageInset==WindowFramePolicy.PageRadius,"outer browser and inset page corner arcs share the same center");
 Check(WindowFramePolicy.Radius(true,false)==0&&!WindowFramePolicy.ShowBorder(true,false),"maximized window has no rounded outline");
 Check(WindowFramePolicy.Radius(true,true)==0&&!WindowFramePolicy.ShowBorder(true,true),"immersive fullscreen has no rounded outline");
 Check(!WindowFramePolicy.ShowBorder(false,true),"transient fullscreen before native maximize suppresses border");

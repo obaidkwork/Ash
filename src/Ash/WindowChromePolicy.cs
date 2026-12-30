@@ -35,12 +35,12 @@ internal static partial class WindowPlacement
     // Like Ash Setup, use WPF's actual window region rather than relying on
     // DWM's advisory rounding. Glass is zero outside immersive fullscreen so
     // WindowChrome's rounded region follows restored bounds and display DPI.
-    public static WindowChrome CreateChrome(double resizeThickness)=>new()
+    public static WindowChrome CreateChrome(double resizeThickness,double cornerRadius=WindowFramePolicy.RestoredRadius)=>new()
     {
         CaptionHeight=0,
         ResizeBorderThickness=new Thickness(resizeThickness),
         GlassFrameThickness=new Thickness(0),
-        CornerRadius=new CornerRadius(WindowFramePolicy.RestoredRadius),
+        CornerRadius=new CornerRadius(cornerRadius),
         UseAeroCaptionButtons=false
     };
 }

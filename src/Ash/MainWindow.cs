@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window
 
         Title=isPrivate?"Ash • Private":"Ash"; Background=Chrome; Foreground=Text; FontFamily=new FontFamily(new Uri("pack://application:,,,/"), "./assets/fonts/#Inter, Segoe UI"); FontSize=12;
         WindowPlacement.ConfigureRestoredBounds(this,1408,868,720,480);WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
-        WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(6));
+        WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(6,WindowFramePolicy.MainWindowRadius));
         SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");};
         var outer=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
         var root=chromeRoot;root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(36)});root.RowDefinitions.Add(new RowDefinition());
@@ -118,7 +118,7 @@ public sealed partial class MainWindow : Window
         var windowButtons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(windowButtons,2);titleBar.Children.Add(windowButtons);
         windowButtons.Children.Add(IconButton("min","Minimize",()=>WindowState=WindowState.Minimized,33,34));maximize=IconButton("max","Maximize",ToggleMaximize,33,34);windowButtons.Children.Add(maximize);windowButtons.Children.Add(IconButton("close","Close",Close,33,34));
         StateChanged+=(_,_)=>maximize.Content=Glyph(WindowState==WindowState.Maximized?"restore":"max",Text,14);
-        body.Margin=new Thickness(6,0,6,6);body.ColumnDefinitions.Add(sideColumn);body.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetRow(body,1);root.Children.Add(body);
+        body.Margin=new Thickness(WindowFramePolicy.PageInset,0,WindowFramePolicy.PageInset,WindowFramePolicy.PageInset);body.ColumnDefinitions.Add(sideColumn);body.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetRow(body,1);root.Children.Add(body);
         side.Background=Chrome;side.Width=246;side.HorizontalAlignment=HorizontalAlignment.Left;sideHost.Child=side;body.Children.Add(sideHost);Grid.SetColumn(content,1);body.Children.Add(content);content.ClipToBounds=true;content.Background=Page;
         // Clip the actual webpage and every overlay to the available content surface.
         content.SizeChanged+=(_,_)=>UpdateContentClip();
@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window
         loadTrace.SetBinding(FrameworkElement.MarginProperty,new System.Windows.Data.Binding(nameof(Margin)){Source=toolbar});
         content.Children.Add(loadTrace);fullscreenHint.Child=fullscreenHintText;content.Children.Add(fullscreenHint);
 
-        frame.BorderBrush=B("#383b41");frame.BorderThickness=new Thickness(1);frame.CornerRadius=new CornerRadius(WindowFramePolicy.RestoredRadius);frame.IsHitTestVisible=false;frame.Visibility=Visibility.Visible;
+        frame.BorderBrush=B("#383b41");frame.BorderThickness=new Thickness(1);frame.CornerRadius=new CornerRadius(WindowFramePolicy.MainWindowRadius);frame.IsHitTestVisible=false;frame.Visibility=Visibility.Visible;
         // A single border above the chrome and lock wall, without affecting layout.
         Panel.SetZIndex(frame,200);outer.Children.Add(frame);
         StateChanged+=(_,_)=>{
@@ -285,7 +285,7 @@ public sealed partial class MainWindow : Window
     {
         // During fullscreen the rectangular parent already clips its content.
         // Avoid rebuilding a second geometry while the capture surface resizes.
-        content.Clip=fullscreenTab!=null?null:new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),12,12);
+        content.Clip=fullscreenTab!=null?null:new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),WindowFramePolicy.PageRadius,WindowFramePolicy.PageRadius);
     }
     void SetFullscreenLayout(bool full)
     {
@@ -293,7 +293,7 @@ public sealed partial class MainWindow : Window
         recoveryBanner.Visibility=!full&&recoveryNoticeVisible?Visibility.Visible:Visibility.Collapsed;
         if(full)loadTrace.Reset();else{fullscreenHintTimer?.Stop();fullscreenHint.Visibility=Visibility.Collapsed;}
         chromeRoot.RowDefinitions[0].Height=new GridLength(full?0:36);
-        body.Margin=full?new Thickness(0):new Thickness(6,0,6,6);
+        body.Margin=full?new Thickness(0):new Thickness(WindowFramePolicy.PageInset,0,WindowFramePolicy.PageInset,WindowFramePolicy.PageInset);
         content.Background=full?Brushes.Black:Page;
         frame.Visibility=WindowFramePolicy.ShowBorder(WindowState==WindowState.Maximized,full)?Visibility.Visible:Visibility.Collapsed;
         UpdateContentClip();
