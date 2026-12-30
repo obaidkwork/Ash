@@ -1,6 +1,6 @@
-# Ash public beta candidate 0.2.0
+# Ash public beta 0.2.0
 
-Unsigned Windows x64 candidate. See PRE-BETA.md for validation results and remaining limitations; the release is not stable.
+Unsigned Windows x64 public beta. 446 automated checks passed; native corner alignment verified on the exact application payload. Microsoft Store distribution is deferred. See PRE-BETA.md for validation results and remaining limitations; the release is not stable.
 
 # Ash 0.1.2 — V9 interface and Windows window placement
 

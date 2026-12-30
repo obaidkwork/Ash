@@ -2,6 +2,12 @@
 
 The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
+## Released public beta — v0.2.0
+
+[GitHub release](https://github.com/obaidkwork/Ash/releases/tag/v0.2.0) · [getash.app](https://getash.app/). Source commit `93aa384ab5a2931d9f8beeb48d2a054c508e774a`; installer 138,542,700 bytes; SHA-256 `9f308d30c3e47fbc660dc7fcd4c73682a65c21fa1d881c2d6c9cbb0595abae47`. All 446 automated checks passed; installer archive and uninstaller manifests verified. Unsigned pre-release, not a stable build.
+
+Native QA on Obaid-VM, Windows 11 Pro 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, 96 DPI, 1366×768 display: installed v0.1.31→0.2.0 initial candidate upgrade passed; the owner then reported the lower inner/outer arcs did not align. The final build uses an 18-DIP outer radius and 12-DIP inner radius with a 6-DIP inset; maximized geometry is rectangular. All 421 application payload files from the final candidate were independently hash-verified and the exact executable tested in an isolated scratch profile. Native visual checks passed in Light and Dark, sidebar open/closed, maximized/restored, custom wallpaper, appearance dialog and HTTPS navigation. Final installer payload differs from the installed candidate only by the verified rebuild; no new installed-upgrade run was performed. Original session and backup hashes were restored unchanged. Broader systems, DPI, website authentication, extension coverage and security testing remain beta work.
+
 ## Public beta signing decision — updated by the project owner
 
 On 2026-12-31, the owner explicitly approved proceeding with an **unsigned public beta after final QA**, with the Microsoft Store release deferred until afterward. This supersedes the initial requirement for publicly trusted signing before beta. The beta must prominently disclose that its EXE, browser payload and uninstaller are unsigned, that the publisher name is metadata only, and that Smart App Control may block installation outright. Do not instruct users to disable or bypass Windows security. Publish SHA-256 checksums and verify the release's asset digest; a checksum verifies the file's integrity, not publisher identity. UAC elevation remains expected when installing under Program Files.
@@ -25,7 +31,7 @@ An initial unsigned MSIX QA prototype has been built and package-verified; nativ
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.31 compact dropdown placement
+## Previous published preview — v0.1.31 compact dropdown placement
 
 [v0.1.31](https://github.com/obaidkwork/Ash/releases/tag/v0.1.31), source `63777dd5d1b50d598b99fac33b878822e2df53cf`, installer 138,540,142 bytes, SHA-256 `65c39f45209b0eef01c853981a0e1f828d99bd5c3d8931f52435c42108d46192` matches GitHub. 441 automated checks passed (7 new); Windows self-contained build and installer-payload checks passed. Native v0.1.31 compact-dropdown visual retest passed on the exact browser payload (see below); installed upgrade remains separate.
 
@@ -424,7 +430,7 @@ Source review identified automatic foreground downloads without consent, cleanup
 
 ## Documentation and website
 
-- Keep developer preview label; link the latest verified installer and checksum, system requirements, privacy, security and support.
+- Public beta label and unsigned warning after publication; link the latest verified installer and checksum, system requirements, privacy, security and support.
 - Retain real screenshots, approved appearance interactions, third-party notices and truthful limitations. Validate mobile/desktop links and interactive controls after deployment.
 - Studio onboarding is implemented before native checks at the project owner’s request. Record native test results during the beta; request approval before promoting a developer preview.
 - For tester feedback, use support@getash.app. Include the Ash version, Windows build, WebView2 version, display scale, exact action, expected and observed behavior, and an optional redacted screenshot. Do not send credentials, profile or session files, or screenshots of private tabs.
