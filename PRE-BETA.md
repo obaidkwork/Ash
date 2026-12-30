@@ -12,7 +12,9 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## v0.1.29 — certificate rejection presentation remediation
+## Current published preview — v0.1.29 certificate rejection presentation remediation
+
+[v0.1.29](https://github.com/obaidkwork/Ash/releases/tag/v0.1.29), source `5d4ad6987f2c2ccae85ac490e55df2672927c52d`, Windows x64 setup 138,531,950 bytes, SHA-256 `b2fb6601dead457268781804e7f8860b28df987439ac46edbaf629f43cdce117` matches GitHub's published digest.
 
 The native v0.1.28 certificate test below verified that untrusted TLS loads are blocked, but clicking a link left the previous HTTP page visible with a generic error title and direct address entry reverted to a blank tab. Track the exact current main-navigation HTTPS target and correlate the certificate callback (ignoring fragments, which are not sent to the network), or a certificate-specific navigation completion status. On a matching failed completion, show the attempted URL and an explicit certificate-not-trusted screen, hide the stale WebView and preview, and remove any successful HTTPS metadata. Suppress stale callbacks from that failed view and create a fresh view for explicit retry or another address. All certificate errors still cancel without exception.
 
