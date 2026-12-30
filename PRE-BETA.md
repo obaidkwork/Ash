@@ -30,7 +30,7 @@ Tested using a separate synthetic QA profile and loopback-only HTTP/HTTPS fixtur
 - **Pass:** Try again retained the error, and entering the known HTTP fixture URL restored the document. A direct address entered into a fresh tab retained the exact untrusted URL including query and fragment, displaying the same error.
 - **Pass:** entering https://getash.app/ from the rejected tab restored a healthy HTTPS page, title and neutral HTTPS indicator. Cancelling a real GitHub installer download prompted for consent and retained the committed HTTPS page, title, and address.
 - **Pass:** fixture logs recorded seven TLS certificate-unknown alerts and **zero HTTPS document requests**. The blocked targets were absent from history; normal HTTP and HTTPS visits were recorded. No trust-store entry was added. Original profile restored with identical session SHA-256; fixture stopped, browser closed.
-- See the follow-up below for subresource, private-window and attachment acceptance. Locked-Space certificate scope and remaining pre-beta cases are pending.
+- See the follow-up below for subresource, private-window and attachment acceptance. Locked-Space scope is tested below; remaining pre-beta cases are pending.
 
 ### Native subresource certificate and private-window retest — 2026-12-30
 
@@ -44,7 +44,19 @@ Installed v0.1.29 on Obaid-VM (Windows 11 Pro 26H2 x64, build 26300.10251, WebVi
 | Isolation and cleanup | Pass: normal window remained on its original document; private recovery URL and rejected target were absent from normal session history. Zero private session directories remained after close. |
 | Network evidence | Four TLS certificate-unknown alerts, two onerror callbacks, zero HTTPS requests, and no test certificate in either Windows root store. |
 
-The original browser profile was restored byte-for-byte at the session-file level; the synthetic attachment was moved to fixture evidence, QA browser closed, and the local test server stopped. No binary or trust configuration was changed. Actual same-origin HTTPS subresource behavior, locked-Space certificate scope, and the other pre-beta matrix cases remain pending; these are not a security certification.
+The original browser profile was restored byte-for-byte at the session-file level; the synthetic attachment was moved to fixture evidence, QA browser closed, and the local test server stopped. No binary or trust configuration was changed. Actual same-origin HTTPS subresource behavior and other pre-beta matrix cases remain pending; these are not a security certification.
+
+### Native locked-Space and session recovery retest — 2026-12-30
+
+Installed Ash v0.1.29, Obaid-VM (Windows 11 Pro 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, 96 DPI). Discrete synthetic profile, fictional PIN generated in Ash's own format, and loopback-only untrusted HTTPS/HTTP fixture.
+
+- **Pass:** cold start with a PIN-protected Space containing two restored tabs (selected untrusted HTTPS URL and a dormant HTTP tab) showed only the lock wall. The server logged zero new requests or TLS attempts before unlock, even though a newer complete orphan and older backup existed; the valid primary Space name won.
+- **Pass:** deliberately incorrect fictional PIN was denied. Correct four digits auto-unlocked, producing the explicit certificate rejection with its complete attempted query/fragment URL and no bookmark or bypass. Locking again concealed the page and URL from both screenshot and accessibility tree; Ctrl+T and Ctrl+L did not expose browser controls or create tabs. Correct PIN restored the same certificate error. One TLS certificate-unknown alert total; zero HTTPS GETs.
+- **Pass:** switching to the ordinary HTTP tab, entering fictional form text, locking and unlocking retained both tabs and exact form text; the server logged only one GET to that document, confirming no reload. Original profile restored with identical session-file SHA-256; test server stopped.
+- **Pass (installed storage component only):** invoked the actual installed v0.1.29 Ash.dll StateStore.Load and Save against three new separate synthetic directories. Valid primary won over a newer complete orphan. With a corrupt primary, newer complete orphan was recovered (consumed only after save); with only an older orphan, good backup was recovered. Both corrupt-primary cases preserved the known-good backup digest, archived the exact corrupt primary, and restored both tabs and PIN metadata. All three cases passed.
+- **Pending native recovery presentation:** when launching the full browser with a corrupt primary and recoverable newer orphan or good backup, Ash process started but no accessible window appeared in the VM capture; this repeated on relaunch. Source currently displays a blocking MessageBox from the Loaded callback before normal interaction. Cannot distinguish hidden startup prompt/capture limitation from an actual presentation bug without a visible retest. Replace or defer the blocking startup notice and verify the full browser opens and recovers interactively before claiming end-to-end recovery. Storage-layer pass is not a native UI pass.
+
+No installer, original user data, or Windows trust settings changed. This does not certify Space PINs as encryption or establish comprehensive security.
 
 ## Previous published preview — v0.1.28 static fullscreen presentation (partial native retest)
 
@@ -258,7 +270,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 ## Native Windows reliability — pending
 
 - Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive by default. With a disposable test profile only, explicitly check full data removal, confirm the Ash folder is removed, reinstall and verify first-run onboarding. Confirm external Downloads and other Windows users’ profiles are preserved; check locked or linked paths result in a clear failure, not elevated arbitrary deletion. Verify correct application/uninstaller version and that setup requires explicit Install.
-- Simulated interrupted save and corrupt session using a disposable profile; confirm valid primary wins, newer complete orphan can recover and backup remains.
+- **Storage-layer pass on installed v0.1.29:** valid primary wins, newer complete orphan and older good backup recover with corrupt input archived; end-to-end native recovery notice and browser launch remain pending (see above).
 - Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
 - **Passed for quiet, pinned and disabled cases on the isolated v0.1.28 diagnostic build:** direct WebView2 suspension after five minutes, resumption with form/scroll/document retained and no reload. Remaining: test audio, navigation, download, lock and private exclusions, rapid selection and toggle off while suspended.
 - Live updater: select Check for updates, download, hash verified, explicitly install; test cancellation, checksum rejection with fixture, locked files, and unchanged user profile.
