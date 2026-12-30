@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.27
+# Ash — developer preview 0.1.28
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -44,12 +44,19 @@ This is an unsigned development preview, not a production release. Do not use it
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
 
+## What’s new in 0.1.28
+
+- Stabilize immersive fullscreen transitions without replacing the window's existing WPF chrome or unnecessarily restoring and re-maximizing the window. Resize a maximized window directly to the monitor or normal work area, and preserve the pre-fullscreen state.
+- Defer host geometry changes until after WebView2's fullscreen event callback returns. Refresh only the current selected presentation after layout; no page reload, zoom change, or perpetual rendering loop.
+- Add clearly visible corner markers to the local static fullscreen fixture to make incomplete frames and clipping easier to diagnose.
+- 417 automated checks passed (7 new). Candidate remediation for the blank/banded fullscreen capture observed in v0.1.27. Native retest required. The verified YouTube/download behavior and existing UI remain the baseline.
+
 ## What’s new in 0.1.27
 
 - Preserve the last completed document’s title and connection metadata when an interrupted attachment navigation leaves the exact same document visible. Never restore stale HTTPS metadata for new content or certificate failures.
 - Native WebView2 fullscreen events expand the active web content to the monitor, hiding the Ash titlebar, sidebar, dock and floating bar. A transient host cue explains how to exit; Escape or leaving the selected document restores the previous window state and chrome.
 - Scope immersive mode to a live, selected, foreground and unlocked tab; ordinary maximize continues to respect the Windows work area.
-- 410 automated checks passed. Native regression retest is required for the two fixes. This is a developer preview, not a public beta.
+- 410 automated checks passed. Native download and YouTube fullscreen regression passed; the static fixture capture exhibited artifacts. This is a developer preview, not a public beta.
 
 ## What’s new in 0.1.26
 

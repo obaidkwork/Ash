@@ -1,5 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Ash compatibility fixture</title>
-<style>body{font:16px system-ui;margin:32px}button,a,input{margin:6px}#result{white-space:pre-wrap}</style>
+<style>body{font:16px system-ui;margin:32px}button,a,input{margin:6px}#result{white-space:pre-wrap}
+#fullscreen-panel{background:#182238;color:white;padding:20px;text-align:center}
+#fullscreen-panel:fullscreen{box-sizing:border-box;background:linear-gradient(90deg,#182238 0 50%,#234035 50%);border:8px solid #f1c96b}
+#fullscreen-panel:fullscreen #fullscreen-markers{display:grid;position:absolute;inset:0;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;pointer-events:none;padding:14px}
+#fullscreen-markers{display:none}.marker{font-weight:bold;color:#fff}.marker:nth-child(1){justify-self:start;align-self:start}.marker:nth-child(2){justify-self:end;align-self:start}.marker:nth-child(3){justify-self:start;align-self:end}.marker:nth-child(4){justify-self:end;align-self:end}
+</style>
 <h1>Ash compatibility fixture</h1>
 <p>Local disposable test data only. No external requests.</p>
 <input aria-label="Retained form text" id="retained" placeholder="Type a fictional value"><br>
@@ -11,9 +16,9 @@
 <button id="download">Download harmless text</button>
 <a href="attachment">Navigate to server attachment</a>
 <button id="fullscreen">Enter immersive fullscreen</button>
-<section id="fullscreen-panel" style="background:#182238;color:white;padding:20px;text-align:center">
+<section id="fullscreen-panel">
 <h2>Fullscreen fixture</h2><p>When fullscreen, Ash chrome and taskbar should disappear.</p>
-<button id="exit-fullscreen">Exit fullscreen</button><p id="fullscreen-status">Normal view</p></section>
+<button id="exit-fullscreen">Exit fullscreen</button><p id="fullscreen-status">Normal view</p><div id="fullscreen-markers" aria-hidden="true"><span class="marker">TOP LEFT</span><span class="marker">TOP RIGHT</span><span class="marker">BOTTOM LEFT</span><span class="marker">BOTTOM RIGHT</span></div></section>
 <button id="delayed">Attempt download in 6 seconds</button>
 <button id="permission">Request camera permission (no capture)</button>
 <p id="result">Waiting.</p><p id="extension">Extension not detected.</p>

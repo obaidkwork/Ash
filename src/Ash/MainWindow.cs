@@ -38,7 +38,10 @@ public sealed partial class MainWindow : Window
     readonly Border fullscreenHint=new(){Background=Brushes.Black,CornerRadius=new CornerRadius(8),Padding=new Thickness(18,12,18,12),Margin=new Thickness(12),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly TextBlock fullscreenHintText=new(){Foreground=Brushes.White,FontSize=13,TextWrapping=TextWrapping.Wrap,MaxWidth=540};
     DispatcherTimer? fullscreenHintTimer;
-    Guid? fullscreenTab;bool changingFullscreen;WindowState beforeFullscreen;WindowChrome? beforeFullscreenChrome;
+    Guid? fullscreenTab;bool changingFullscreen;WindowState beforeFullscreen;
+    Thickness beforeFullscreenResize,beforeFullscreenGlass;
+    long fullscreenGeneration;
+    WindowState? restoreAfterFullscreenMinimize;
     readonly FrostedBackdrop shelfFrost,toolbarFrost;
     readonly NavigationActivity navigationActivity=new();readonly ToolbarLoadTrace loadTrace=new();
     readonly StackPanel greeting=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
@@ -131,7 +134,18 @@ public sealed partial class MainWindow : Window
         Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,100);root.Children.Add(frame);
         StateChanged+=(_,_)=>{
             frame.Visibility=fullscreenTab!=null||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
-            if(fullscreenTab!=null&&!changingFullscreen&&WindowState!=WindowState.Maximized)LeaveFullscreen(requestPageExit:true,restoreWindow:WindowState!=WindowState.Minimized);
+            if(closing||changingFullscreen)return;
+            if(fullscreenTab!=null&&WindowState!=WindowState.Maximized)
+            {
+                if(WindowState==WindowState.Minimized)restoreAfterFullscreenMinimize=beforeFullscreen;
+                LeaveFullscreen(requestPageExit:true,restoreWindow:WindowState!=WindowState.Minimized);
+            }
+            else if(restoreAfterFullscreenMinimize is WindowState prior&&WindowState!=WindowState.Minimized)
+            {
+                restoreAfterFullscreenMinimize=null;
+                if(WindowState!=prior)WindowState=prior;
+                else if(prior==WindowState.Maximized)WindowPlacement.ApplyMonitorBounds(new WindowInteropHelper(this).Handle,false);
+            }
         };
         newTab.Background=Page;
         greetingIcon.Source=AshBrand.Icon;greetingIcon.Width=64;greetingIcon.Height=64;greetingIcon.Margin=new Thickness(0,0,0,25);greeting.Children.Add(greetingIcon);
@@ -240,8 +254,9 @@ public sealed partial class MainWindow : Window
     static Button ActionButton(string title,Action action,Thickness? margin=null){var b=new Button{Content=title,Foreground=Text,Background=Hover,Height=34,HorizontalContentAlignment=HorizontalAlignment.Center,Template=ButtonSkin,Margin=margin??new Thickness(0),Padding=new Thickness(10,0,10,0),Cursor=Cursors.Hand};b.Click+=(_,_)=>action();return b;}
     void UpdateContentClip()
     {
-        var radius=fullscreenTab!=null?0:12;
-        content.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),radius,radius);
+        // During fullscreen the rectangular parent already clips its content.
+        // Avoid rebuilding a second geometry while the capture surface resizes.
+        content.Clip=fullscreenTab!=null?null:new RectangleGeometry(new Rect(0,0,Math.Max(0,content.ActualWidth),Math.Max(0,content.ActualHeight)),12,12);
     }
     void SetFullscreenLayout(bool full)
     {
@@ -253,30 +268,58 @@ public sealed partial class MainWindow : Window
         frame.Visibility=full||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
         UpdateContentClip();
     }
+    void QueueFullscreenSurfaceRefresh(Guid id)
+    {
+        // WebView2CompositionControl presents a captured image. Let the native
+        // resize and WPF layout finish before invalidating the selected live
+        // presentation once. Never reload the page, change zoom, toggle
+        // visibility, inject page code, or keep a rendering timer running.
+        var generation=++fullscreenGeneration;var epoch=viewEpoch;
+        if(!views.TryGetValue(id,out var current))return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{
+            bool live=views.TryGetValue(id,out var view)&&ReferenceEquals(view,current)&&epoch==viewEpoch;
+            if(!FullscreenPolicy.CanRefresh(live,Work.ActiveTab==id,lockedSpace,closing,generation==fullscreenGeneration))return;
+            current.InvalidateMeasure();current.InvalidateArrange();current.InvalidateVisual();
+            pageViews.InvalidateVisual();
+        }));
+    }
     void EnterFullscreen(Guid id)
     {
         if(fullscreenTab!=null)return;
+        var chrome=WindowChrome.GetWindowChrome(this);
+        if(chrome==null)return;
         DismissMenu();Keyboard.ClearFocus();
-        beforeFullscreen=WindowState;beforeFullscreenChrome=WindowChrome.GetWindowChrome(this);
+        beforeFullscreen=WindowState;beforeFullscreenResize=chrome.ResizeBorderThickness;beforeFullscreenGlass=chrome.GlassFrameThickness;
         fullscreenTab=id;changingFullscreen=true;
         try
         {
-            // Recompute WM_GETMINMAXINFO even when already maximized. Full
-            // monitor bounds apply only while a selected web element owns fullscreen.
-            if(WindowState!=WindowState.Normal)WindowState=WindowState.Normal;
-            WindowChrome.SetWindowChrome(this,null);
+            // Keep the original WindowChrome attached throughout. Repeatedly
+            // detaching/recreating non-client chrome and Normal→Maximized
+            // transitions can disrupt the WebView2 captured surface.
+            chrome.ResizeBorderThickness=new Thickness(0);
+            // On older Windows, zero glass makes WindowChrome constrain its
+            // maximized region to the work area. Retain a thin DWM frame in full mode.
+            if(beforeFullscreenGlass==new Thickness(0))chrome.GlassFrameThickness=new Thickness(1);
             SetFullscreenLayout(true);
-            WindowPlacement.ApplyAppearance(new WindowInteropHelper(this).Handle,state.Appearance.Theme=="Light",true);
-            WindowState=WindowState.Maximized;
+            var hwnd=new WindowInteropHelper(this).Handle;
+            WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light",true);
+            if(FullscreenPolicy.NeedsMaximize(WindowState==WindowState.Maximized))WindowState=WindowState.Maximized;
+            // Already maximized: enlarge to the monitor directly rather than
+            // temporarily restoring the window. Also verify the final bounds
+            // after a normal→maximized transition.
+            if(!WindowPlacement.ApplyMonitorBounds(hwnd,true))
+            {
+                LeaveFullscreen(requestPageExit:true);
+                return;
+            }
             RefreshChrome(false);
-            // A host-controlled, transient origin/escape cue distinguishes
-            // immersive content from the Ash window itself.
             var origin=Uri.TryCreate(Core?.Source,UriKind.Absolute,out var address)?address.GetLeftPart(UriPartial.Authority):"";
             fullscreenHintText.Text="Press Esc to exit fullscreen"+(origin.Length>0?"  •  "+origin:"");
             fullscreenHint.Visibility=Visibility.Visible;
             fullscreenHintTimer??=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
             fullscreenHintTimer.Stop();
             fullscreenHintTimer.Tick-=HideFullscreenHint;fullscreenHintTimer.Tick+=HideFullscreenHint;fullscreenHintTimer.Start();
+            QueueFullscreenSurfaceRefresh(id);
             ActiveView?.Focus();
         }
         finally{changingFullscreen=false;}
@@ -285,22 +328,33 @@ public sealed partial class MainWindow : Window
     void LeaveFullscreen(bool requestPageExit=false,bool restoreWindow=true)
     {
         if(fullscreenTab is not Guid owner)return;
-        fullscreenTab=null;changingFullscreen=true;
+        fullscreenTab=null;changingFullscreen=true;++fullscreenGeneration;
         try
         {
             if(requestPageExit&&views.TryGetValue(owner,out var view)&&view.CoreWebView2 is CoreWebView2 core)
             {
-                // Only request exiting the DOM fullscreen mode. No site data or
-                // host access is exposed. Native Esc also triggers the exit event.
                 try{_ = core.ExecuteScriptAsync("if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});");}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
             }
-            if(restoreWindow&&WindowState!=WindowState.Normal)WindowState=WindowState.Normal;
-            WindowChrome.SetWindowChrome(this,beforeFullscreenChrome);
-            beforeFullscreenChrome=null;
-            WindowPlacement.ApplyAppearance(new WindowInteropHelper(this).Handle,state.Appearance.Theme=="Light");
+            var hwnd=new WindowInteropHelper(this).Handle;
+            if(WindowChrome.GetWindowChrome(this) is WindowChrome chrome)
+            {
+                chrome.ResizeBorderThickness=beforeFullscreenResize;
+                if(chrome.GlassFrameThickness!=beforeFullscreenGlass)chrome.GlassFrameThickness=beforeFullscreenGlass;
+            }
+            WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");
             SetFullscreenLayout(false);
-            if(restoreWindow)WindowState=beforeFullscreen==WindowState.Maximized?WindowState.Maximized:WindowState.Normal;
-            if(!closing)RefreshChrome(false);
+            if(restoreWindow)
+            {
+                if(beforeFullscreen==WindowState.Maximized)
+                {
+                    if(WindowState!=WindowState.Maximized)WindowState=WindowState.Maximized;
+                    // Return to ordinary work-area bounds without a normal/max
+                    // cycle. If native sizing fails, use WPF's standard restore.
+                    if(!WindowPlacement.ApplyMonitorBounds(hwnd,false)){WindowState=WindowState.Normal;WindowState=WindowState.Maximized;}
+                }
+                else if(FullscreenPolicy.NeedsRestore(false,WindowState==WindowState.Maximized))WindowState=WindowState.Normal;
+            }
+            if(!closing){RefreshChrome(false);QueueFullscreenSurfaceRefresh(owner);}
         }
         finally{changingFullscreen=false;}
     }
@@ -830,12 +884,15 @@ public sealed partial class MainWindow : Window
                 }
             };
             core.ContainsFullScreenElementChanged+=(_,_)=>{
-                // Never resize or expose the shell for a hidden, stale or locked
-                // controller; the selected live controller alone owns the mode.
-                if(!Current())return;
-                if(!core.ContainsFullScreenElement){if(fullscreenTab==tab.Id)LeaveFullscreen();return;}
-                if(FullscreenPolicy.CanEnter(true,Work.ActiveTab==tab.Id,lockedSpace,closing,IsActive,errors.ContainsKey(tab.Id)))
-                    EnterFullscreen(tab.Id);
+                // Return to WebView2 before touching HWND/layout state, then
+                // revalidate the actual selected live controller and its DOM mode.
+                // A rapid exit, navigation, lock or tab switch cannot revive stale ownership.
+                Dispatcher.BeginInvoke(DispatcherPriority.Normal,new Action(()=>{
+                    if(!Current())return;
+                    if(!core.ContainsFullScreenElement){if(fullscreenTab==tab.Id)LeaveFullscreen();return;}
+                    if(FullscreenPolicy.CanEnter(true,Work.ActiveTab==tab.Id,lockedSpace,closing,IsActive,errors.ContainsKey(tab.Id)))
+                        EnterFullscreen(tab.Id);
+                }));
             };
             core.FaviconChanged+=(_,_)=>{if(Current())_ = CaptureFavicon(tab,core,view,epoch);};
             core.NewWindowRequested+=(_,e)=>RequestPopup(tab,core,e,Current);

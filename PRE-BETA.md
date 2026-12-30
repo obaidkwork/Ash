@@ -12,7 +12,13 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.27 download and fullscreen remediation (partial native retest)
+## Candidate preview — v0.1.28 static fullscreen presentation (native retest pending)
+
+On the v0.1.27 VM the original YouTube fullscreen and attachment navigation cases passed, but the static fullscreen fixture was blank once and showed dark bands on subsequent remote captures. The cause is not independently isolated. Microsoft's [WebView2 WPF CompositionControl documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.wpf.webview2compositioncontrol) describes the control's captured-image presentation. The candidate reduces competing HWND/layout changes: preserve the same WindowChrome instance, resize an already maximized HWND in place using monitor/work-area bounds, defer host changes outside the WebView callback, and perform one guarded WPF presentation invalidation after layout. Ordinary maximize, Escape, site exit, lock and private scope remain unchanged; no reload or per-frame timer.
+
+Native regression: run the new static fullscreen fixture from restored and maximized windows repeatedly, checking the full gold border, distinct left/right color fields and all four corner markers. Compare capture with physical display if artifacts persist; verify Escape and site exit restore exact previous bounds and tab/form state. Repeat YouTube silent video, lock/tab-switch and private-window scope; test minimize/restore, taskbar and secondary monitor. 417 automated checks passed (7 new). Do not claim the graphics glitch is fixed until native verification.
+
+## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
 

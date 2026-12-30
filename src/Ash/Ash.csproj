@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>assets\Ash.ico</ApplicationIcon><AssemblyName>Ash</AssemblyName><Version>0.1.27</Version><Company>Obaid K.</Company><Authors>Obaid K.</Authors><Product>Ash</Product>
+    <ApplicationIcon>assets\Ash.ico</ApplicationIcon><AssemblyName>Ash</AssemblyName><Version>0.1.28</Version><Company>Obaid K.</Company><Authors>Obaid K.</Authors><Product>Ash</Product>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33"/><Resource Include="assets\Ash.png"/><Resource Include="assets\fonts\*.ttf"/></ItemGroup>
 </Project>

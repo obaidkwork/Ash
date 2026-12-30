@@ -465,6 +465,14 @@ Check(FullscreenPolicy.CanEnter(true,true,false,false,true,false),"selected fore
 Check(!FullscreenPolicy.CanEnter(false,true,false,false,true,false)&&!FullscreenPolicy.CanEnter(true,false,false,false,true,false),"stale or background WebView cannot enter fullscreen");
 Check(!FullscreenPolicy.CanEnter(true,true,true,false,true,false)&&!FullscreenPolicy.CanEnter(true,true,false,true,true,false),"locked or closing window cannot enter fullscreen");
 Check(!FullscreenPolicy.CanEnter(true,true,false,false,false,false)&&!FullscreenPolicy.CanEnter(true,true,false,false,true,true),"inactive window or failed view cannot enter fullscreen");
+Check(FullscreenPolicy.NeedsMaximize(false)&&!FullscreenPolicy.NeedsMaximize(true),"fullscreen from maximized uses in-place resize; restored uses one maximize");
+Check(FullscreenPolicy.NeedsRestore(false,true)&&!FullscreenPolicy.NeedsRestore(true,true)&&!FullscreenPolicy.NeedsRestore(false,false),"fullscreen exit avoids redundant restore/maximize cycle");
+var fsMonitor=new PixelRect(-1920,-100,0,980);var fsWork=new PixelRect(-1880,-100,0,980);
+Check(MaximizePlacement.Target(fsMonitor,fsWork,true)==fsMonitor,"immersive bounds span the physical monitor");
+Check(MaximizePlacement.Target(fsMonitor,fsWork,false)==fsWork,"fullscreen exit returns to exact work area including left taskbar");
+Check(FullscreenPolicy.CanRefresh(true,true,false,false,true),"one-shot surface refresh accepts current selected view");
+Check(!FullscreenPolicy.CanRefresh(false,true,false,false,true)&&!FullscreenPolicy.CanRefresh(true,false,false,false,true),"surface refresh rejects disposed and inactive views");
+Check(!FullscreenPolicy.CanRefresh(true,true,true,false,true)&&!FullscreenPolicy.CanRefresh(true,true,false,true,true)&&!FullscreenPolicy.CanRefresh(true,true,false,false,false),"surface refresh rejects lock, close and superseded transition");
 Check(MaximizePlacement.FromWorkArea(new(-1920,0,0,1080),new(-1920,0,0,1080))==new MaximizePlacement(0,0,1920,1080),"immersive monitor bounds include taskbar and respect negative origin");
 var navState=new NavigationActivity();var firstNav=Guid.NewGuid();var otherNav=Guid.NewGuid();
 Check(!navState.IsLoading(firstNav,false),"blank page has no navigation trace");

@@ -6,6 +6,7 @@ namespace Ash;
 public readonly record struct PixelRect(int Left, int Top, int Right, int Bottom);
 public readonly record struct MaximizePlacement(int X, int Y, int Width, int Height)
 {
+    public static PixelRect Target(PixelRect monitor,PixelRect work,bool fullscreen)=>fullscreen?monitor:work;
     public static MaximizePlacement FromWorkArea(PixelRect monitor, PixelRect work)
         => new(work.Left - monitor.Left, work.Top - monitor.Top,
                work.Right - work.Left, work.Bottom - work.Top);
@@ -80,7 +81,7 @@ internal static partial class WindowPlacement
         var monitor = MonitorFromWindow(hwnd, DefaultToNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
-        var bounds = MaximizePlacement.FromWorkArea(info.Monitor.Pixels, fullscreen?info.Monitor.Pixels:info.Work.Pixels);
+        var bounds = MaximizePlacement.FromWorkArea(info.Monitor.Pixels, MaximizePlacement.Target(info.Monitor.Pixels,info.Work.Pixels,fullscreen));
         if (bounds.Width <= 0 || bounds.Height <= 0) return false;
         var limits = Marshal.PtrToStructure<MinMaxInfo>(pointer);
         limits.MaxPosition = new Point { X = bounds.X, Y = bounds.Y };
@@ -90,6 +91,21 @@ internal static partial class WindowPlacement
         limits.MinTrackSize.Y = Math.Min(bounds.Height, Math.Max(limits.MinTrackSize.Y, (int)Math.Ceiling(minHeight * scale)));
         Marshal.StructureToPtr(limits, pointer, false);
         return true;
+    }
+
+    // Resize an already maximized HWND in place. No temporary Normal state,
+    // no new top-level window, no z-order changes and no old-client-bit copy.
+    public static bool ApplyMonitorBounds(IntPtr hwnd,bool fullscreen)
+    {
+        var monitor=MonitorFromWindow(hwnd,DefaultToNearest);
+        var info=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
+        if(monitor==IntPtr.Zero||!GetMonitorInfo(monitor,ref info))return false;
+        var target=MaximizePlacement.Target(info.Monitor.Pixels,info.Work.Pixels,fullscreen);
+        int width=target.Right-target.Left,height=target.Bottom-target.Top;
+        if(width<=0||height<=0)return false;
+        if(GetWindowRect(hwnd,out var current)&&current.Pixels==target)return true;
+        const uint noZOrderNoActivateNoCopyBits=0x0004|0x0010|0x0100;
+        return SetWindowPos(hwnd,IntPtr.Zero,target.Left,target.Top,width,height,noZOrderNoActivateNoCopyBits);
     }
 
     public static PixelRect? MonitorWorkArea(IntPtr hwnd)
