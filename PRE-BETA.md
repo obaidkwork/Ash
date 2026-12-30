@@ -18,7 +18,9 @@ Developer previews may remain explicitly unsigned. Obtain the owner's approval b
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## v0.1.31 compact dropdown placement candidate
+## Current published preview — v0.1.31 compact dropdown placement
+
+[v0.1.31](https://github.com/obaidkwork/Ash/releases/tag/v0.1.31), source `63777dd5d1b50d598b99fac33b878822e2df53cf`, installer 138,540,142 bytes, SHA-256 `65c39f45209b0eef01c853981a0e1f828d99bd5c3d8931f52435c42108d46192` matches GitHub. 441 automated checks passed (7 new); Windows self-contained build and installer-payload checks passed. Native v0.1.31 compact-dropdown visual retest remains pending.
 
 The installed v0.1.30 native UI retest on Obaid-VM (Windows 11 Pro 26H2 x64 build 26300.10251, 1366×768 display, 1366×720 work area, 96 DPI, WebView2 159.0.4402.78) identified an issue with the browser, downloads and extensions anchored menus: at a roughly 723×484 restored window, right edges extended beyond the owning window although the popup remained on the monitor. The candidate intersects the owner and monitor work-area bounds in device-independent coordinates, clamps placement horizontally, limits menu width only when space is insufficient, preserves natural height/responsive scrolling, and repositions when the owner or anchor moves. The notch continues to track the actual anchor; its corners remain clear.
 
