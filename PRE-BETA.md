@@ -8,6 +8,13 @@ Do not publish a public beta until Ash's first-party Windows executables (browse
 
 Developer previews may remain explicitly unsigned. Obtain the owner's approval before purchasing a certificate or starting identity verification; choose a publicly trusted issuer accepting the actual publisher's jurisdiction. Windows UAC elevation remains expected for installation under Program Files. A valid signature identifies a verified publisher but does not guarantee an immediate absence of SmartScreen reputation warnings. See [Microsoft code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) and [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
+## Distribution roadmap
+
+1. **Priority: public Windows beta.** Finish the existing GitHub/website EXE release track, including the established native QA and trusted signing gate above. The Store package is not a prerequisite for this milestone.
+2. **After public beta: Microsoft Store distribution.** Complete the separate MSIX variant, reserve the actual Partner Center product identity, validate packaged HTTP(S) activation, profile isolation, Store-managed updates and uninstall, and run native package testing before a restricted Store test submission. Proceed to public Store distribution only after certification, including confirmation of WebView2 eligibility. The Store package must not install or launch the GitHub EXE updater. Microsoft signs certified Store MSIX packages; this does not sign the independent GitHub installer.
+
+An initial unsigned MSIX QA prototype has been built and package-verified; native installation and Store submission are deferred. No Store publication or production identity has been obtained.
+
 ## Studio onboarding (0.1.23) — initial native smoke passed; remaining cases pending
 
 - Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
