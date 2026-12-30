@@ -48,7 +48,7 @@ This remains an **unsigned developer preview**, not a public beta or production 
 
 - Replace the startup session-recovery modal with a themed, dismissible and non-blocking notice. Normal navigation and four-digit Space unlock remain available; fullscreen hides the notice and private windows never acquire it.
 - Capture the recovery reason before autosaves clear recovery flags; show it once per process and queue persistence without waiting for a locked Space to be unlocked. Preserve the existing storage-layer recovery and certificate policy.
-- 434 automated checks passed (6 new); the Windows full-browser recovery presentation retest is required. This is an unsigned developer preview, not a public beta.
+- 434 automated checks passed (6 new). Native Windows upgrade and all three recovery-presentation scenarios passed on Obaid-VM, including locked-Space unlock, fullscreen, private window and restart; see [the test record](PRE-BETA.md#native-upgrade-and-recovery-notice-retest--2026-12-30). This is an unsigned developer preview, not a public beta.
 
 ## What’s new in 0.1.29
 
