@@ -14,11 +14,25 @@ The project owner approved implementing Studio onboarding before native Windows 
 
 ## Current published preview — v0.1.30 recovery-notice remediation
 
-[v0.1.30](https://github.com/obaidkwork/Ash/releases/tag/v0.1.30), source `3253d76b625b698eb849e99dcd93afd800372450`, Windows x64 setup 138,536,046 bytes, SHA-256 `8c9d36d73177272415f01647e31637f6900644c1ad46512cf7ba15c80c9ea739` matches GitHub's published digest. 434 automated checks passed (6 new); the self-contained cross-build and installer payload verification passed. Native Windows presentation remains pending.
+[v0.1.30](https://github.com/obaidkwork/Ash/releases/tag/v0.1.30), source `3253d76b625b698eb849e99dcd93afd800372450`, Windows x64 setup 138,536,046 bytes, SHA-256 `8c9d36d73177272415f01647e31637f6900644c1ad46512cf7ba15c80c9ea739` matches GitHub's published digest. 434 automated checks passed (6 new); the self-contained cross-build and installer payload verification passed. Native Windows recovery presentation passed as recorded below.
 
 Native v0.1.29 storage recovery passed for valid primary, newer completed orphan and backup, preserving the good backup and archiving corrupt input. Full-browser launch with a corrupt primary started a process but did not expose a visible window in remote automation. The Loaded callback contained a blocking MessageBox. The v0.1.30 candidate removes that startup modal, stores the one-time generic recovery message before autosave clears recovery flags, presents an in-window Ash-styled dismissible banner (including over the locked Space wall), and queues persistence without waiting for PIN unlock. The banner never contains URLs, titles or other profile details, and hides in immersive fullscreen. Private windows cannot receive it.
 
 Native regression required: install/upgrade, healthy startup without notice; corrupt primary with newer complete orphan, corrupt primary with backup, and unreadable primary without valid recovery. Verify browser and banner appear together, no blocked UI, protected Space remains locked without navigation, correct PIN unlock works without dismissing banner, backup/orphan selection and corrupt archive correct, restart no repeated notice. Verify normal and private windows, dismiss action, fullscreen and no regression of locks, tabs or certificates. Storage behavior is unchanged; do not claim native presentation until retested.
+
+### Native upgrade and recovery-notice retest — 2026-12-30
+
+Installed v0.1.30 on Obaid-VM, Windows 11 Pro 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, 96 DPI. Downloaded the official installer to the VM and independently matched its length and SHA-256. Owner completed Windows setup. File version 0.1.30.0; original QA Studio three-tab session and Glass setting preserved. Healthy upgrade startup showed no recovery notice.
+
+| Case | Native observed result |
+| --- | --- |
+| Corrupt primary with newer complete orphan | **Pass:** browser opens directly to restored locked Space and themed Session recovered notice, with two restored tabs. No local fixture request before unlocking. Recovered primary was saved while still locked, original corrupt bytes archived, good backup hash unchanged, and exact recovered orphan retired. |
+| Non-blocking lock and browsing | **Pass:** correct four-digit fictional PIN unlocks without dismissing notice; recovered page and two tabs visible. Fullscreen hides notice and Escape restores it. Private window has no notice; dismissing notice leaves browsing functional, link navigates normally. |
+| Restart | **Pass:** closing and restarting recovered profile retained the locked Space, PIN, two tabs and changed active URL; no recovery notice repeated. |
+| Corrupt primary with good backup | **Pass:** browser opens directly to normal restored page and two tabs, with correct backup-recovery banner; dismiss works and corrupt primary archived. |
+| No valid recovery | **Pass:** usable blank normal browser with explicit Session could not be read notice, damaged file archived. Second normal window does not repeat notice. Dismiss works. |
+
+Three distinct corrupt fixtures were archived byte-for-byte, valid session saved, private-folder count zero, original user's session-file SHA-256 restored exactly, and loopback server stopped. No user browsing data, Windows defaults, or security configuration changed. The v0.1.29 inaccessible startup prompt regression is resolved for those scenarios; this is still a developer preview, not a complete pre-beta or security certification.
 
 ## Previous published preview — v0.1.29 certificate rejection presentation remediation
 
@@ -278,7 +292,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 ## Native Windows reliability — pending
 
 - Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive by default. With a disposable test profile only, explicitly check full data removal, confirm the Ash folder is removed, reinstall and verify first-run onboarding. Confirm external Downloads and other Windows users’ profiles are preserved; check locked or linked paths result in a clear failure, not elevated arbitrary deletion. Verify correct application/uninstaller version and that setup requires explicit Install.
-- **Storage-layer pass on installed v0.1.29:** valid primary wins, newer complete orphan and older good backup recover with corrupt input archived; end-to-end native recovery notice and browser launch remain pending (see above).
+- **Storage-layer pass on installed v0.1.29:** valid primary wins, newer complete orphan and older good backup recover with corrupt input archived; end-to-end recovery notice and browser launch passed on v0.1.30 (see above).
 - Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
 - **Passed for quiet, pinned and disabled cases on the isolated v0.1.28 diagnostic build:** direct WebView2 suspension after five minutes, resumption with form/scroll/document retained and no reload. Remaining: test audio, navigation, download, lock and private exclusions, rapid selection and toggle off while suspended.
 - Live updater: select Check for updates, download, hash verified, explicitly install; test cancellation, checksum rejection with fixture, locked files, and unchanged user profile.
