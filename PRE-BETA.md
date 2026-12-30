@@ -30,7 +30,21 @@ Tested using a separate synthetic QA profile and loopback-only HTTP/HTTPS fixtur
 - **Pass:** Try again retained the error, and entering the known HTTP fixture URL restored the document. A direct address entered into a fresh tab retained the exact untrusted URL including query and fragment, displaying the same error.
 - **Pass:** entering https://getash.app/ from the rejected tab restored a healthy HTTPS page, title and neutral HTTPS indicator. Cancelling a real GitHub installer download prompted for consent and retained the committed HTTPS page, title, and address.
 - **Pass:** fixture logs recorded seven TLS certificate-unknown alerts and **zero HTTPS document requests**. The blocked targets were absent from history; normal HTTP and HTTPS visits were recorded. No trust-store entry was added. Original profile restored with identical session SHA-256; fixture stopped, browser closed.
-- Pending: separate subresource certificate-failure and private/locked-space-specific certificate presentation, successful attachment completion on v0.1.29, and remaining pre-beta matrix items. Do not infer security certification or promote to stable/beta from these results.
+- See the follow-up below for subresource, private-window and attachment acceptance. Locked-Space certificate scope and remaining pre-beta cases are pending.
+
+### Native subresource certificate and private-window retest — 2026-12-30
+
+Installed v0.1.29 on Obaid-VM (Windows 11 Pro 26H2 x64, build 26300.10251, WebView2 159.0.4402.78, 96 DPI). Separate synthetic profile and loopback HTTP/HTTPS servers; used a date-valid self-signed certificate absent from Windows trust roots.
+
+| Case | Observed result |
+| --- | --- |
+| Subresource rejection | Pass: a visible HTTP fixture requested an HTTPS image on the same loopback hostname but a different scheme/port (not same origin). The image onerror fired, the main HTTP document/title/address remained visible and correct, and no whole-page certificate error appeared. Repeated successfully in private recovery. |
+| Accepted attachment | Pass: explicit consent identified the synthetic filename and loopback source; acceptance yielded Completed in Downloads with the correct file contents. The original document/title/address remained unchanged. |
+| Private certificate handling | Pass: direct untrusted HTTPS with query and fragment retained the exact address, displayed Private · Certificate not trusted and retry only. Try again re-blocked. Navigating to the valid HTTP recovery fixture restored normal content. |
+| Isolation and cleanup | Pass: normal window remained on its original document; private recovery URL and rejected target were absent from normal session history. Zero private session directories remained after close. |
+| Network evidence | Four TLS certificate-unknown alerts, two onerror callbacks, zero HTTPS requests, and no test certificate in either Windows root store. |
+
+The original browser profile was restored byte-for-byte at the session-file level; the synthetic attachment was moved to fixture evidence, QA browser closed, and the local test server stopped. No binary or trust configuration was changed. Actual same-origin HTTPS subresource behavior, locked-Space certificate scope, and the other pre-beta matrix cases remain pending; these are not a security certification.
 
 ## Previous published preview — v0.1.28 static fullscreen presentation (partial native retest)
 
