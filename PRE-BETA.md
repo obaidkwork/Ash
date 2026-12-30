@@ -12,13 +12,26 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.28 static fullscreen presentation (native retest pending)
+## Current published preview — v0.1.28 static fullscreen presentation (partial native retest)
 
 [v0.1.28](https://github.com/obaidkwork/Ash/releases/tag/v0.1.28), source `f07e69bf1a9321cef0cf805bbd3446f903734134`, Windows x64 setup 138,526,830 bytes, SHA-256 `6abbcd83a3e70a67577cf056c512a2a660e1e4377f70d93f1718992b922efbfd` verified against GitHub's published digest.
 
 On the v0.1.27 VM the original YouTube fullscreen and attachment navigation cases passed, but the static fullscreen fixture was blank once and showed dark bands on subsequent remote captures. The cause is not independently isolated. Microsoft's [WebView2 WPF CompositionControl documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.wpf.webview2compositioncontrol) describes the control's captured-image presentation. The candidate reduces competing HWND/layout changes: preserve the same WindowChrome instance, resize an already maximized HWND in place using monitor/work-area bounds, defer host changes outside the WebView callback, and perform one guarded WPF presentation invalidation after layout. Ordinary maximize, Escape, site exit, lock and private scope remain unchanged; no reload or per-frame timer.
 
 Native regression: run the new static fullscreen fixture from restored and maximized windows repeatedly, checking the full gold border, distinct left/right color fields and all four corner markers. Compare capture with physical display if artifacts persist; verify Escape and site exit restore exact previous bounds and tab/form state. Repeat YouTube silent video, lock/tab-switch and private-window scope; test minimize/restore, taskbar and secondary monitor. 417 automated checks passed (7 new). Do not claim the graphics glitch is fixed until native verification.
+
+### Native upgrade and fullscreen retest — 2026-12-30
+
+Obaid-VM, Windows 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, DPI 96 (1366 × 768 monitor, 1366 × 720 work area). In-app 0.1.27 → 0.1.28 upgrade downloaded 138,526,830 bytes, verified SHA-256 independently, and completed with owner-approved elevated setup. The executable reports 0.1.28; all three original QA Studio tabs and appearance were retained.
+
+| Case | Observed result |
+| --- | --- |
+| Static fullscreen fixture | Partial: fullscreen entry from restored and maximized windows reached a 1366 × 768 captured window with Ash chrome hidden and the origin/Escape cue. The remote capture still showed stale-size lower/right bands after the hint disappeared, despite all four labels being present. Escape restored the 1334 × 688 window, and the page's Exit button restored 1366 × 720. The fictional form value remained unchanged. |
+| Independent viewport probe | Pass for geometry: local-only resize/fullscreen reporting confirmed `innerWidth/innerHeight`, visual viewport and fullscreen element bounds all equal 1366 × 768 at origin (0,0), DPR 1, from both restored and maximized states. Exit restored respectively 1322 × 646 and 1354 × 678 page viewports. |
+| Probe visual presentation | Mixed: the probe repaints after fullscreen and after 1.5 seconds. Both settled captures had a continuous gold border and all four corners; restored entry briefly showed stale-sized pieces before the repaint. A small animated marker then moved smoothly with the complete border visible. This supports a stale-frame/presentation issue rather than incorrect final layout dimensions. Whether the physical display also shows the artifact versus remote window capture is still unverified. |
+| YouTube silent archive | Pass from restored window: fullscreen rendered advancing video at monitor size, hid Ash chrome, and Escape restored previous layout. |
+
+All original tabs and sidebar state were restored, Ash closed, and both loopback diagnostic servers stopped. No crash observed. Do not declare static fullscreen rendering fully fixed; next compare physical display and remote capture on the static fixture, or develop a bounded post-resize presentation refresh only if a real display defect is confirmed. Further private/locked/background fullscreen, other displays and DPI remain untested.
 
 ## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
