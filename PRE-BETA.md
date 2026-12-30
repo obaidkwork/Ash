@@ -46,6 +46,21 @@ Obaid-VM, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. A diagnostic-o
 
 Both diagnostic cases reported PASS; the scratch app exited and the loopback fixture was stopped. No new release was published. Direct native suspension and resumption are verified for the tested quiet/pinned/disabled cases on this runtime; audio, navigation, downloading, locked/private Space exclusions, rapid selection and toggling sleep off while suspended remain separate native regression cases.
 
+### Native locked-Space external dispatch and URL validation — 2026-12-30
+
+Obaid-VM, installed v0.1.28 (Windows 11 Pro x64 build 26300; WebView2 159.0.4402.78). Used only an isolated synthetic QA profile with a fictional PIN, and a loopback fixture. Invoked the registered `Ash.exe --open-url` entry point directly; Windows defaults were not changed.
+
+| Case | Observed result |
+| --- | --- |
+| Cold launch of locked Space | Pass: the original document, sidebar and address were not exposed, and the locked fixture received no request before unlocking. |
+| Link while only a locked window exists | Pass: a second, unlocked window/Space opened the intended URL with query and fragment intact. The original window stayed locked. |
+| PIN and loaded-page retention | Pass: a wrong fictional PIN was rejected; the fourth correct digit unlocked without Enter. After typing a fictional form value, Lock Space now obscured the page, and unlocking restored the original tab/form value without a reload. |
+| Link while another unlocked window exists | Pass: the existing unlocked window gained one tab, preserving query and fragment; the original locked window remained locked. |
+| Invalid external command arguments | Pass: data URI, file URI, javascript URI, custom scheme, HTTP URI with fictional userinfo and oversized HTTP URI each produced the HTTP/HTTPS-only rejection dialog; none added a tab or reached the loopback endpoint. |
+| External link at cold start with saved active PIN-protected Space | Pass: a new unlocked Space opened the requested URL while the original protected Space and its sole tab were retained in session state. |
+
+The local server recorded exactly one GET to the original document (on unlock), one each for the three external test requests and zero invalid-target requests. All test windows were closed, loopback server stopped, and the original complete browser profile restored with its session.json SHA-256 unchanged from the pre-test baseline. No real credentials used; no new release published. Space locks provide visual privacy, not encryption at rest. These tests do not certify all navigation/permission or security cases.
+
 ## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
@@ -209,8 +224,8 @@ Source review identified automatic foreground downloads without consent, cleanup
 ## Windows default-browser integration — core native dispatch passed; edge cases pending
 
 - Install with approval and verify Ash Browser appears under Windows Settings → Apps → Default apps. Use Ash's menu to open that page; confirm Ash does not set defaults silently.
-- Choose Ash only in Windows Settings in the test VM. Open an HTTP and HTTPS link externally while closed and running (including minimized, private-only and locked-Space scenarios). A normal unlocked window must open the link without revealing a locked Space or writing to private history.
-- Verify invalid/oversized URL, local file, custom scheme and credentials are rejected. Ash registers HTTP/HTTPS only; local HTML association is not advertised.
+- **Passed:** default-browser shell dispatch while closed, running/minimized and private-only on v0.1.26; v0.1.28 directly verified the registered URL entry point while a Space was locked, with and without an existing unlocked window, and at cold start. Windows defaults were restored after the earlier test and not changed during the lock test.
+- **Passed on v0.1.28 for tested samples:** oversized URL, file/data/javascript/custom schemes and fictional userinfo all rejected by the native URL entry point. Ash registers HTTP/HTTPS only; local HTML association is not advertised. Other malformed/control-character cases remain covered by automated checks.
 - Uninstall and confirm Ash-owned registration is removed without changing another browser's registration or editing Windows UserChoice directly. Restore the VM's previous default browser via Settings.
 
 ## Documentation and website
