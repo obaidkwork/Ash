@@ -10,9 +10,11 @@ internal sealed class NavigationDocument
     ulong requestId;
     string? requestUrl;
     bool attachment;
+    bool certificateRejected;
     public void Begin(ulong id,string target)
     {
-        if(requestId!=id){requestId=id;attachment=false;}
+        if(requestId!=id){requestId=id;attachment=false;certificateRejected=false;}
+        else if(requestUrl!=target)certificateRejected=false;
         requestUrl=target;
     }
     public void Download(ulong id,string target)
@@ -21,6 +23,30 @@ internal sealed class NavigationDocument
             &&string.Equals(pending.AbsoluteUri,actual.AbsoluteUri,StringComparison.Ordinal))attachment=true;
     }
     public bool IsAttachment(ulong id)=>requestId==id&&attachment;
+    // ServerCertificateErrorDetected can concern a subresource, not just the
+    // provisional main document. Match the active navigation and the HTTP
+    // request URL (fragments are not sent to the server); never attribute an
+    // unrelated failed resource or stale event to the current tab.
+    public bool RejectCertificate(ulong id,string target)
+    {
+        if(requestId!=id||!HttpsRequest(requestUrl,out var pending)||!HttpsRequest(target,out var actual)||
+            !string.Equals(pending.GetComponents(UriComponents.HttpRequestUrl,UriFormat.UriEscaped),
+                actual.GetComponents(UriComponents.HttpRequestUrl,UriFormat.UriEscaped),StringComparison.Ordinal))return false;
+        certificateRejected=true;Invalidate();return true;
+    }
+    public bool TryCertificateFailure(ulong id,bool engineReportsCertificateError,out string attemptedUrl)
+    {
+        attemptedUrl="";
+        if(requestId!=id||(!certificateRejected&&!engineReportsCertificateError)||!HttpsRequest(requestUrl,out _))return false;
+        attemptedUrl=requestUrl!;return true;
+    }
+    static bool HttpsRequest(string? value,out Uri uri)
+    {
+        if(Address.IsWeb(value)&&Uri.TryCreate(value,UriKind.Absolute,out var parsed)&&parsed.Scheme==Uri.UriSchemeHttps)
+        {uri=parsed;return true;}
+        uri=null!;return false;
+    }
+
     public void Commit(string source,string documentTitle,bool secure)
     {
         url=Address.IsWeb(source)?source:null;

@@ -12,7 +12,13 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.28 static fullscreen presentation (partial native retest)
+## v0.1.29 — certificate rejection presentation remediation
+
+The native v0.1.28 certificate test below verified that untrusted TLS loads are blocked, but clicking a link left the previous HTTP page visible with a generic error title and direct address entry reverted to a blank tab. Track the exact current main-navigation HTTPS target and correlate the certificate callback (ignoring fragments, which are not sent to the network), or a certificate-specific navigation completion status. On a matching failed completion, show the attempted URL and an explicit certificate-not-trusted screen, hide the stale WebView and preview, and remove any successful HTTPS metadata. Suppress stale callbacks from that failed view and create a fresh view for explicit retry or another address. All certificate errors still cancel without exception.
+
+428 automated checks passed (11 new); the cross-target Windows build does not establish native behavior. On Obaid-VM, repeat both existing-page link and fresh-tab address attempts with the untrusted loopback certificate. Verify the attempted address, explicit error, no stale document, no untrusted document GET, no trust-store change, no history entry for the blocked target, no bypass, retry, successful normal HTTP/HTTPS navigation after rejection, attachment metadata retention and private/locked scope. Test a same-origin subresource error independently if available. Native retest pending; this is a developer preview, not beta promotion.
+
+## Previous published preview — v0.1.28 static fullscreen presentation (partial native retest)
 
 [v0.1.28](https://github.com/obaidkwork/Ash/releases/tag/v0.1.28), source `f07e69bf1a9321cef0cf805bbd3446f903734134`, Windows x64 setup 138,526,830 bytes, SHA-256 `6abbcd83a3e70a67577cf056c512a2a660e1e4377f70d93f1718992b922efbfd` verified against GitHub's published digest.
 

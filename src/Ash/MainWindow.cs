@@ -58,12 +58,12 @@ public sealed partial class MainWindow : Window
     CoreWebView2? popupSpareCore;
     Task<CoreWebView2Environment>? popupSpareGeneration;
     bool popupWarmQueued;
-    readonly Dictionary<Guid,ImageSource> favicons=new(); readonly HashSet<Guid> secureNavigations=new(); readonly Dictionary<Guid,string> errors=new();
+    readonly Dictionary<Guid,ImageSource> favicons=new(); readonly HashSet<Guid> secureNavigations=new(); readonly Dictionary<Guid,string> errors=new(); readonly HashSet<Guid> certificateBlocked=new();
     CoreWebView2Environment? environment; Task<CoreWebView2Environment>? environmentTask;
     readonly Grid content=new(), pageViews=new(), side=new(); readonly ColumnDefinition sideColumn=new(){Width=GridLength.Auto};
     readonly Border sideHost=new(){Width=0,ClipToBounds=true};
     readonly StackPanel tabList=new(), shortcuts=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
-    readonly TextBlock tabCount=new(), pageTitle=new(), errorText=new(); readonly ContentControl titleIcon=new();
+    readonly TextBlock tabCount=new(), pageTitle=new(), errorHeading=new(), errorText=new(); readonly ContentControl titleIcon=new();
     readonly TextBox address=new(); readonly TextBlock addressDisplay=new(); readonly ContentControl addressGlyph=new(); readonly Border newTab=new(), shelf=new(), error=new(); readonly Border toolbar=new(); readonly Border greetingSurface=new();
     readonly Button back, forward, reload, star, download, maximize, sideToggle;
     readonly Border downloadBadge=new(){Width=13,Height=13,CornerRadius=new CornerRadius(7),Background=B("#7766ed"),BorderThickness=new Thickness(1),BorderBrush=B("#24262c"),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-2,-3,0),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -152,12 +152,12 @@ public sealed partial class MainWindow : Window
         greetingTitle.Text=isPrivate?"Private window":"Where to next?";greetingTitle.FontSize=36;greetingTitle.FontWeight=FontWeights.Medium;greetingTitle.TextAlignment=TextAlignment.Center;greeting.Children.Add(greetingTitle);
         greetingTagline.Text=isPrivate?"Pages from this window are not saved to Ash history.":"A little more room for what matters.";greetingTagline.FontSize=14;greetingTagline.TextAlignment=TextAlignment.Center;greetingTagline.Margin=new Thickness(0,8,0,0);greeting.Children.Add(greetingTagline);
         greetingSurface.Child=greeting;greetingSurface.HorizontalAlignment=HorizontalAlignment.Center;greetingSurface.VerticalAlignment=VerticalAlignment.Center;newTab.Child=greetingSurface;ApplyWallpaper();
-        error.Background=Page;error.Visibility=Visibility.Collapsed;var errorStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,MaxWidth=460};errorText.FontSize=15;errorText.Foreground=Text;errorText.TextWrapping=TextWrapping.Wrap;errorText.TextAlignment=TextAlignment.Center;errorStack.Children.Add(errorText);errorStack.Children.Add(ActionButton("Try again",()=>_ = Retry(),new Thickness(0,18,0,0)));error.Child=errorStack;
+        error.Background=Page;error.Visibility=Visibility.Collapsed;var errorStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,MaxWidth=460,Margin=new Thickness(24)};errorHeading.FontSize=23;errorHeading.FontWeight=FontWeights.SemiBold;errorHeading.Foreground=Text;errorHeading.TextAlignment=TextAlignment.Center;errorHeading.TextWrapping=TextWrapping.Wrap;errorHeading.Margin=new Thickness(0,0,0,12);errorHeading.Visibility=Visibility.Collapsed;errorStack.Children.Add(errorHeading);errorText.FontSize=15;errorText.Foreground=Text;errorText.TextWrapping=TextWrapping.Wrap;errorText.TextAlignment=TextAlignment.Center;errorStack.Children.Add(errorText);errorStack.Children.Add(ActionButton("Try again",()=>_ = Retry(),new Thickness(0,18,0,0)));error.Child=errorStack;
         shelf.Background=Shelf;shelf.CornerRadius=new CornerRadius(12);shelf.Width=112;shelf.MaxWidth=656;shelf.Height=94;shelf.HorizontalAlignment=HorizontalAlignment.Center;shelf.VerticalAlignment=VerticalAlignment.Bottom;shelf.Margin=new Thickness(0,0,0,32);shelf.Padding=new Thickness(0,14,0,0);shelf.Child=shortcuts;shortcuts.VerticalAlignment=VerticalAlignment.Top;
         toolbar.Background=Bar;toolbar.CornerRadius=new CornerRadius(12);toolbar.Width=706;toolbar.MaxWidth=706;toolbar.Height=42;toolbar.HorizontalAlignment=HorizontalAlignment.Center;toolbar.VerticalAlignment=VerticalAlignment.Bottom;toolbar.Margin=new Thickness(12,0,12,16);toolbar.Padding=new Thickness(7,6,7,6);toolbar.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=15,ShadowDepth=3,Opacity=.28,Color=Colors.Black};
         content.SizeChanged+=(_,_)=>{toolbar.Width=Math.Min(706,Math.Max(0,content.ActualWidth-24));pageTitle.MaxWidth=Math.Max(40,Math.Min(500,ActualWidth-300));if(chromeReady)RenderShortcuts(false);};
         var controls=new DockPanel{LastChildFill=true};toolbar.Child=controls;
-        back=IconButton("back","Back (Alt+Left)",()=>{if(Core?.CanGoBack==true)Core.GoBack();},29,30);forward=IconButton("forward","Forward (Alt+Right)",()=>{if(Core?.CanGoForward==true)Core.GoForward();},29,30);reload=IconButton("reload","Reload (Ctrl+R)",ReloadActive,29,30);
+        back=IconButton("back","Back (Alt+Left)",()=>{if(!certificateBlocked.Contains(Active.Id)&&Core?.CanGoBack==true)Core.GoBack();},29,30);forward=IconButton("forward","Forward (Alt+Right)",()=>{if(!certificateBlocked.Contains(Active.Id)&&Core?.CanGoForward==true)Core.GoForward();},29,30);reload=IconButton("reload","Reload (Ctrl+R)",ReloadActive,29,30);
         foreach(var b in new[]{back,forward,reload}){DockPanel.SetDock(b,Dock.Left);controls.Children.Add(b);}
         var menu=IconButton("menu","Browser menu",()=>{},32,30);menu.Click+=(_,_)=>ShowMainMenu(menu);
         download=IconButton("download","Downloads",()=>{},32,30);
@@ -743,7 +743,7 @@ public sealed partial class MainWindow : Window
     }
     void SetViewVisibility(Guid id,WebView2CompositionControl view)
     {
-        bool interactive=SpaceLaunch.CanInteract(Work.ActiveTab,id,lockedSpace,closing);
+        bool interactive=SpaceLaunch.CanInteract(Work.ActiveTab,id,lockedSpace,closing)&&!certificateBlocked.Contains(id);
         if(interactive&&view.CoreWebView2 is CoreWebView2 waking) WakeTab(id,waking);
         view.Visibility=interactive?Visibility.Visible:pendingPopups.Contains(id)&&!lockedSpace?Visibility.Hidden:Visibility.Collapsed;
         if(view.CoreWebView2 is CoreWebView2 core)
@@ -756,7 +756,7 @@ public sealed partial class MainWindow : Window
     {
         if(!closing)LeaveFullscreen(requestPageExit:true);else fullscreenTab=null;tabRenderTimer?.Stop();ResetMemoryTargets();viewEpoch++;DismissMenu();tabPreviews.Clear();initializing.Clear();popupSpare=null;popupSpareCore=null;popupSpareGeneration=null;popupWarmQueued=false;pendingPopups.Clear();popupParents.Clear();navigationActivity.Clear();loadTrace.Reset();
         foreach(var view in views.Values.ToArray())DisposeView(view);
-        views.Clear();favicons.Clear();secureNavigations.Clear();errors.Clear();RefreshDownloadBadge();
+        views.Clear();favicons.Clear();secureNavigations.Clear();errors.Clear();certificateBlocked.Clear();RefreshDownloadBadge();
     }
     void DisposeView(WebView2CompositionControl view)
     {
@@ -769,7 +769,7 @@ public sealed partial class MainWindow : Window
         session.SchedulePrivateFolderCleanup(webDataDirectory);
     }
     async Task AddTab(string? url=null){if(lockedSpace||closing)return;var epoch=viewEpoch;var tab=new BrowserTab{Url=url??"",Title=url==null?"New tab":"Loading…"};Work.Tabs.Add(tab);await SelectTab(tab);if(url==null&&epoch==viewEpoch&&!lockedSpace&&!closing&&Active.Id==tab.Id){address.Focus();address.SelectAll();}}
-    void CloseTab(BrowserTab tab,Guid? preferredTab=null){if(lockedSpace||closing)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;if(fullscreenTab==tab.Id)LeaveFullscreen(requestPageExit:true);w.Tabs.RemoveAt(idx);popupParents.Remove(tab.Id);pendingPopups.Remove(tab.Id);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=(w.Tabs.FirstOrDefault(t=>t.Id==preferredTab)??w.Tabs[Math.Min(idx,w.Tabs.Count-1)]).Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
+    void CloseTab(BrowserTab tab,Guid? preferredTab=null){if(lockedSpace||closing)return;var w=Work;var idx=w.Tabs.IndexOf(tab);if(idx<0)return;bool wasActive=w.ActiveTab==tab.Id;if(fullscreenTab==tab.Id)LeaveFullscreen(requestPageExit:true);w.Tabs.RemoveAt(idx);popupParents.Remove(tab.Id);pendingPopups.Remove(tab.Id);tabPreviews.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}favicons.Remove(tab.Id);secureNavigations.Remove(tab.Id);errors.Remove(tab.Id);certificateBlocked.Remove(tab.Id);if(w.Tabs.Count==0)w.Tabs.Add(new());if(wasActive){w.ActiveTab=(w.Tabs.FirstOrDefault(t=>t.Id==preferredTab)??w.Tabs[Math.Min(idx,w.Tabs.Count-1)]).Id;_ = SelectTab(Active);}else{RenderTabs();QueueSave();}RefreshMemoryTargets();}
     async Task SelectTab(BrowserTab tab){if(closing||lockedSpace||pendingPopups.Contains(tab.Id)||!Work.Tabs.Contains(tab))return;if(fullscreenTab!=null&&fullscreenTab!=tab.Id)LeaveFullscreen(requestPageExit:true);DismissMenu();if(Active.Id!=tab.Id)_ = CaptureTabPreview(Active);Work.ActiveTab=tab.Id;foreach(var pair in views)SetViewVisibility(pair.Key,pair.Value);RefreshMemoryTargets();RefreshChrome(true);QueueSave();if(Address.IsWeb(tab.Url))await EnsureView(tab);if(!closing&&!lockedSpace&&Work.ActiveTab==tab.Id&&views.TryGetValue(tab.Id,out var selected)&&selected.CoreWebView2 is CoreWebView2 ready)QueuePopupWarm(tab,ready);}
     async Task EnsureView(BrowserTab tab)
     {
@@ -810,7 +810,7 @@ public sealed partial class MainWindow : Window
             core.Profile.IsPasswordAutosaveEnabled=!isPrivate&&state.PasswordSavingEnabled;
             if(isPrivate)core.Profile.IsGeneralAutofillEnabled=false;
             var space=activeWorkspace;var committed=new NavigationDocument();
-            bool Current()=>!pendingPopups.Contains(tab.Id)&&OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
+            bool Current()=>!certificateBlocked.Contains(tab.Id)&&!pendingPopups.Contains(tab.Id)&&OwnsLiveView(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var still)&&ReferenceEquals(still,view);
             core.BasicAuthenticationRequested+=(_,e)=>{if(!Current()||!SpaceLaunch.CanInteract(Work.ActiveTab,tab.Id,lockedSpace,closing))e.Cancel=true;};
             core.DownloadStarting+=(_,e)=>{
                 if(Current()&&navigationActivity.Progress(tab.Id,false) is NavigationProgress pending)
@@ -856,8 +856,10 @@ public sealed partial class MainWindow : Window
                 if(!lockedSpace&&Active.Id==tab.Id)loadTrace.Finish(tab.Id,e.NavigationId,e.IsSuccess);
                 var source=core.Source;
                 bool interrupted=e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ConnectionAborted;
-                var retained=committed.TryRetain(source,!e.IsSuccess&&(interrupted||e.HttpStatusCode==0&&committed.IsAttachment(e.NavigationId)),out var oldTitle,out var oldHttps);
-                if(Address.IsWeb(source))tab.Url=source;
+                string blockedUrl="";
+                bool certificateFailure=!e.IsSuccess&&committed.TryCertificateFailure(e.NavigationId,IsCertificateError(e.WebErrorStatus),out blockedUrl);
+                var retained=committed.TryRetain(source,!certificateFailure&&!e.IsSuccess&&(interrupted||e.HttpStatusCode==0&&committed.IsAttachment(e.NavigationId)),out var oldTitle,out var oldHttps);
+                if(!certificateFailure&&Address.IsWeb(source))tab.Url=source;
                 if(e.IsSuccess)
                 {
                     bool https=Uri.TryCreate(source,UriKind.Absolute,out var uri)&&uri.Scheme=="https";
@@ -865,6 +867,16 @@ public sealed partial class MainWindow : Window
                     tab.Title=BrowsingHistory.Title(core.DocumentTitle,tab.Url);errors.Remove(tab.Id);
                     committed.Commit(source,tab.Title,https);
                     BrowsingHistory.Record(state.History,space,tab.Url,tab.Title,DateTimeOffset.UtcNow,isPrivate);
+                }
+                else if(certificateFailure)
+                {
+                    committed.Invalidate();secureNavigations.Remove(tab.Id);favicons.Remove(tab.Id);tabPreviews.Remove(tab.Id);
+                    certificateBlocked.Add(tab.Id);tab.Url=blockedUrl;tab.Title="Certificate not trusted";
+                    errors[tab.Id]="Ash blocked this HTTPS connection because the website's certificate could not be verified. No page from the blocked site was loaded. Check the address or try again later.";
+                    // WebView2 can keep the previous document or about:blank on
+                    // cancellation. Do not show or focus that stale document.
+                    SetViewVisibility(tab.Id,view);
+                    if(Active.Id==tab.Id&&!lockedSpace)Keyboard.ClearFocus();
                 }
                 else if(retained)
                 {
@@ -876,7 +888,7 @@ public sealed partial class MainWindow : Window
                     if(interrupted&&PopupPolicy.IsBlank(source)){tab.Url="";tab.Title="New tab";}
                     else tab.Title="Page unavailable";
                 }
-                if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(false);else QueueTabRender();}QueueSave();
+                if(!lockedSpace){if(Active.Id==tab.Id)RefreshChrome(certificateFailure);else QueueTabRender();}QueueSave();
                 if((e.IsSuccess||retained)&&!lockedSpace)
                 {
                     _ = CaptureFavicon(tab,core,view,epoch);
@@ -909,7 +921,13 @@ public sealed partial class MainWindow : Window
             MonitorMemoryActivity(core,Current);
             // Deny privileged site requests by default; no blind host access, permissions or custom scheme handling.
             core.PermissionRequested+=(_,e)=>{e.SavesInProfile=false;e.State=CoreWebView2PermissionState.Deny;};
-            core.ServerCertificateErrorDetected+=(_,e)=>{committed.Invalidate();secureNavigations.Remove(tab.Id);e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;};
+            core.ServerCertificateErrorDetected+=(_,e)=>{
+                // Never grant a certificate exception, including for resources.
+                e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
+                committed.Invalidate();secureNavigations.Remove(tab.Id);
+                if(Current()&&navigationActivity.Progress(tab.Id,false) is NavigationProgress pending)
+                    committed.RejectCertificate(pending.Id,e.RequestUri);
+            };
             core.LaunchingExternalUriScheme+=(_,e)=>e.Cancel=true;
             core.ProcessFailed+=(_,failure)=>{
                 // A sandboxed subframe or helper failure does not invalidate the whole tab.
@@ -944,7 +962,7 @@ public sealed partial class MainWindow : Window
         pendingPopups.Remove(child.Id);
         if(views.Remove(child.Id,out var abandoned))DisposeView(abandoned);
         navigationActivity.Forget(child.Id);ForgetMemoryTarget(child.Id);
-        favicons.Remove(child.Id);secureNavigations.Remove(child.Id);errors.Remove(child.Id);tabPreviews.Remove(child.Id);
+        favicons.Remove(child.Id);secureNavigations.Remove(child.Id);errors.Remove(child.Id);certificateBlocked.Remove(child.Id);tabPreviews.Remove(child.Id);
     }
 
     void QueuePopupWarm(BrowserTab opener,CoreWebView2 core)
@@ -1041,9 +1059,13 @@ public sealed partial class MainWindow : Window
             }
         }));
     }
+    static bool IsCertificateError(CoreWebView2WebErrorStatus status)=>status is
+        CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or
+        CoreWebView2WebErrorStatus.ClientCertificateContainsErrors or CoreWebView2WebErrorStatus.CertificateRevoked or
+        CoreWebView2WebErrorStatus.CertificateIsInvalid;
     async Task CaptureFavicon(BrowserTab tab,CoreWebView2 core,WebView2CompositionControl view,int epoch)
     {
-        bool Current()=>Exists(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var registered)&&ReferenceEquals(registered,view);
+        bool Current()=>!certificateBlocked.Contains(tab.Id)&&Exists(tab)&&epoch==viewEpoch&&views.TryGetValue(tab.Id,out var registered)&&ReferenceEquals(registered,view);
         if(!Current())return;
         try
         {
@@ -1081,12 +1103,13 @@ public sealed partial class MainWindow : Window
         if(initializing.TryGetValue(tab.Id,out var ongoing))await ongoing;
         if(!Exists(tab)||epoch!=viewEpoch)return;
         popupParents.Remove(tab.Id);navigationActivity.Forget(tab.Id);ForgetMemoryTarget(tab.Id);if(views.Remove(tab.Id,out var v)){DisposeView(v);}
+        certificateBlocked.Remove(tab.Id);
         DiscardPopupSpare();environmentTask=null;environment=null;
         favicons.Remove(tab.Id);
         if(Active.Id==tab.Id)RefreshChrome(false);
         await EnsureView(tab);
     }
-    async Task NavigateInput(string input){if(lockedSpace||closing)return;var epoch=viewEpoch;var url=Address.Interpret(input);if(url==null){if(!string.IsNullOrWhiteSpace(input))MessageBox.Show(this,"Ash supports HTTP and HTTPS web addresses. Other URL schemes are blocked.","Ash");return;}var tab=Active;secureNavigations.Remove(tab.Id);tab.Url=url;tab.Title="Loading…";errors.Remove(tab.Id);Keyboard.ClearFocus();RefreshChrome(true);var prior=views.TryGetValue(tab.Id,out var v)&&v.CoreWebView2!=null;await EnsureView(tab);if(epoch!=viewEpoch||!Exists(tab))return;if(prior&&views.TryGetValue(tab.Id,out var existing)&&existing.CoreWebView2!=null)existing.CoreWebView2.Navigate(url);if(Active.Id==tab.Id)ActiveView?.Focus();QueueSave();}
+    async Task NavigateInput(string input){if(lockedSpace||closing)return;var epoch=viewEpoch;var url=Address.Interpret(input);if(url==null){if(!string.IsNullOrWhiteSpace(input))MessageBox.Show(this,"Ash supports HTTP and HTTPS web addresses. Other URL schemes are blocked.","Ash");return;}var tab=Active;secureNavigations.Remove(tab.Id);tab.Url=url;tab.Title="Loading…";Keyboard.ClearFocus();if(certificateBlocked.Contains(tab.Id)){await Retry();QueueSave();return;}errors.Remove(tab.Id);RefreshChrome(true);var prior=views.TryGetValue(tab.Id,out var v)&&v.CoreWebView2!=null;await EnsureView(tab);if(epoch!=viewEpoch||!Exists(tab))return;if(prior&&views.TryGetValue(tab.Id,out var existing)&&existing.CoreWebView2!=null)existing.CoreWebView2.Navigate(url);if(Active.Id==tab.Id)ActiveView?.Focus();QueueSave();}
     void RefreshAddress(bool force=false)
     {
         address.IsEnabled=!lockedSpace;
@@ -1100,13 +1123,15 @@ public sealed partial class MainWindow : Window
         addressDisplay.Inlines.Clear();
         if(Uri.TryCreate(Active.Url,UriKind.Absolute,out var uri)&&Address.IsWeb(Active.Url))
         {
+            var blocked=certificateBlocked.Contains(Active.Id);
             var secure=uri.Scheme=="https"&&secureNavigations.Contains(Active.Id)&&!errors.ContainsKey(Active.Id);
             // A successful HTTPS navigation is not a comprehensive
             // certificate/mixed-content/phishing assessment. Do not imply safety.
-            addressGlyph.Content=Glyph("globe",Dim,14);
-            if(secure)AshVisuals.CenterTooltip(address,"HTTPS connection (not a site safety guarantee)\n"+Active.Url);
+            addressGlyph.Content=Glyph(blocked?"info":"globe",Dim,14);
+            if(blocked)AshVisuals.CenterTooltip(address,"Certificate not trusted — connection blocked\n"+Active.Url);
+            else if(secure)AshVisuals.CenterTooltip(address,"HTTPS connection (not a site safety guarantee)\n"+Active.Url);
             // Keep the full actual origin visible, including port and scheme for HTTP.
-            string origin=(uri.Scheme=="https"?"":uri.Scheme+"://")+uri.Authority;
+            string origin=(uri.Scheme=="https"&&!blocked?"":uri.Scheme+"://")+uri.Authority;
             addressDisplay.Inlines.Add(new System.Windows.Documents.Run(origin){Foreground=B("#e2e5ed"),FontWeight=FontWeights.Medium});
             var suffix=uri.PathAndQuery+uri.Fragment;
             if(suffix!="/")addressDisplay.Inlines.Add(new System.Windows.Documents.Run("   "+suffix){Foreground=B("#9296a4")});
@@ -1121,11 +1146,11 @@ public sealed partial class MainWindow : Window
     {
         if(lockedSpace){pageTitle.Text="Locked Space";AshVisuals.CenterTooltip(pageTitle,"Locked Space",false);titleIcon.Content=null;titleIcon.Visibility=Visibility.Collapsed;return;}
         pageTitle.Text=isPrivate?"Private · "+Active.Title:Active.Title;AshVisuals.CenterTooltip(pageTitle,Active.Title,false);
-        var source=favicons.GetValueOrDefault(Active.Id)??siteIcons.Find(Active.Url);
+        var source=certificateBlocked.Contains(Active.Id)?null:favicons.GetValueOrDefault(Active.Id)??siteIcons.Find(Active.Url);
         titleIcon.Content=source==null?null:FaviconPresentation.Create(source,14,siteIcons.NeedsContrastPlate(source)?siteIcons.ContrastPlate:null);
         titleIcon.Visibility=source==null?Visibility.Collapsed:Visibility.Visible;
     }
-    void RefreshNavigation(){loadTrace.SetProgress(Work.ActiveTab,lockedSpace,fullscreenTab!=null?null:navigationActivity.Progress(Work.ActiveTab,lockedSpace),BrowserPalette.Color("#b0a0ff",state.Appearance));if(lockedSpace){back.IsEnabled=forward.IsEnabled=reload.IsEnabled=star.IsEnabled=false;return;}back.IsEnabled=Core?.CanGoBack==true;forward.IsEnabled=Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=!isPrivate&&Address.IsWeb(Active.Url);star.Background=ShortcutTree.Sites(state.Bookmarks).Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
+    void RefreshNavigation(){loadTrace.SetProgress(Work.ActiveTab,lockedSpace,fullscreenTab!=null?null:navigationActivity.Progress(Work.ActiveTab,lockedSpace),BrowserPalette.Color("#b0a0ff",state.Appearance));if(lockedSpace){back.IsEnabled=forward.IsEnabled=reload.IsEnabled=star.IsEnabled=false;return;}back.IsEnabled=!certificateBlocked.Contains(Active.Id)&&Core?.CanGoBack==true;forward.IsEnabled=!certificateBlocked.Contains(Active.Id)&&Core?.CanGoForward==true;reload.IsEnabled=Core!=null||errors.ContainsKey(Active.Id);star.IsEnabled=!isPrivate&&!certificateBlocked.Contains(Active.Id)&&Address.IsWeb(Active.Url);star.Background=ShortcutTree.Sites(state.Bookmarks).Any(b=>b.Url==Active.Url)?Selected:Brushes.Transparent;}
     void RefreshChrome(bool force)
     {
         if(lockedSpace)
@@ -1137,10 +1162,11 @@ public sealed partial class MainWindow : Window
         }
         chromeRoot.Visibility=Visibility.Visible;chromeRoot.IsEnabled=true;chromeRoot.IsHitTestVisible=true;lockOverlay.HideWall();
         shelfFrost.SetEnabled(state.Appearance.GlassEnabled&&fullscreenTab==null);toolbarFrost.SetEnabled(state.Appearance.GlassEnabled&&fullscreenTab==null);
-        bool blank=string.IsNullOrEmpty(Active.Url);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;
+        bool blank=string.IsNullOrEmpty(Active.Url)&&!certificateBlocked.Contains(Active.Id);bool enteringBlank=blank&&newTab.Visibility!=Visibility.Visible;
         newTab.Visibility=blank?Visibility.Visible:Visibility.Collapsed;shelf.Visibility=blank&&!isPrivate&&fullscreenTab==null?Visibility.Visible:Visibility.Collapsed;
         if(enteringBlank){RenderShortcuts();AshVisuals.Appear(newTab,0);AshVisuals.Appear(shelf,6);}
         error.Visibility=errors.TryGetValue(Active.Id,out var message)?Visibility.Visible:Visibility.Collapsed;errorText.Text=message??"";
+        errorHeading.Text="Certificate not trusted";errorHeading.Visibility=certificateBlocked.Contains(Active.Id)&&message!=null?Visibility.Visible:Visibility.Collapsed;
         RefreshAddress(force);RefreshTitle();RefreshNavigation();RenderTabs();
     }
     void ToggleBookmark(){if(lockedSpace||isPrivate||!Address.IsWeb(Active.Url))return;var found=ShortcutTree.Sites(state.Bookmarks).FirstOrDefault(b=>b.Url==Active.Url);if(found==null)state.Bookmarks.Add(new(){Title=Active.Title,Url=Active.Url});else ShortcutTree.Remove(state.Bookmarks,found);RefreshNavigation();QueueSave();}
@@ -1501,8 +1527,8 @@ public sealed partial class MainWindow : Window
         else if(ctrl&&k==Key.T)_ = AddTab();
         else if(ctrl&&k==Key.W)CloseTab(Active);
         else if((ctrl&&k==Key.R)||k==Key.F5)ReloadActive();
-        else if(alt&&k==Key.Left){if(Core?.CanGoBack==true)Core.GoBack();}
-        else if(alt&&k==Key.Right){if(Core?.CanGoForward==true)Core.GoForward();}
+        else if(alt&&k==Key.Left){if(!certificateBlocked.Contains(Active.Id)&&Core?.CanGoBack==true)Core.GoBack();}
+        else if(alt&&k==Key.Right){if(!certificateBlocked.Contains(Active.Id)&&Core?.CanGoForward==true)Core.GoForward();}
         else if(ctrl&&k==Key.Tab){var index=Work.Tabs.IndexOf(Active);var step=shift?-1:1;_ = SelectTab(Work.Tabs[(index+step+Work.Tabs.Count)%Work.Tabs.Count]);}
         else return;
         e.Handled=true;

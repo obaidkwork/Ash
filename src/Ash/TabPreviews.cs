@@ -147,13 +147,13 @@ public sealed partial class MainWindow
 
     async Task CaptureTabPreview(BrowserTab tab)
     {
-        if(!Exists(tab)||tab.Id!=Active.Id||!Address.IsWeb(tab.Url)||!views.TryGetValue(tab.Id,out var view)||view.CoreWebView2 is not CoreWebView2 core||!previewCaptures.Add(tab.Id))return;
+        if(certificateBlocked.Contains(tab.Id)||!Exists(tab)||tab.Id!=Active.Id||!Address.IsWeb(tab.Url)||!views.TryGetValue(tab.Id,out var view)||view.CoreWebView2 is not CoreWebView2 core||!previewCaptures.Add(tab.Id))return;
         var epoch=viewEpoch;var url=tab.Url;
         try
         {
             using var stream=new MemoryStream();
             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-            if(epoch!=viewEpoch||!Exists(tab)||url!=tab.Url||!views.TryGetValue(tab.Id,out var current)||current!=view||stream.Length==0||stream.Length>25*1024*1024)return;
+            if(certificateBlocked.Contains(tab.Id)||epoch!=viewEpoch||!Exists(tab)||url!=tab.Url||!views.TryGetValue(tab.Id,out var current)||current!=view||stream.Length==0||stream.Length>25*1024*1024)return;
             stream.Position=0;
             var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.StreamSource=stream;bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=320;bitmap.EndInit();bitmap.Freeze();
             if(tabPreviews.Count>=32&&!tabPreviews.ContainsKey(tab.Id))tabPreviews.Remove(tabPreviews.Keys.First());

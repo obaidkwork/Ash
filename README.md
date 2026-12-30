@@ -1,6 +1,6 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.28
+# Ash — developer preview 0.1.29
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
@@ -43,6 +43,12 @@ This is an unsigned development preview, not a production release. Do not use it
 ## Pre-beta status
 
 This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.1.29
+
+- Show a dedicated certificate-not-trusted screen for failed HTTPS main-document navigation, preserve the exact attempted URL instead of the old page or blank tab, and suppress misleading stale document details and previews.
+- Keep certificate cancellation unconditional. Retry or navigate to another address; there is no exception or continue-anyway control. Unrelated resource errors do not mark the current main document.
+- 428 automated checks passed (11 new). Native v0.1.28 confirmed rejection but exposed unclear error presentation; the v0.1.29 native retest is pending. See [the pre-beta test record](PRE-BETA.md). This is an unsigned developer preview, not a public beta.
 
 ## What’s new in 0.1.28
 

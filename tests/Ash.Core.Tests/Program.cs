@@ -461,6 +461,27 @@ committedDocument.Commit("http://example.org/","HTTP",true);
 Check(committedDocument.TryRetain("http://example.org/",true,out _,out retainedHttps)&&!retainedHttps,"HTTP cannot inherit HTTPS");
 committedDocument.SameDocument("https://another.example/","Other");
 Check(!committedDocument.TryRetain("https://another.example/",true,out _,out _),"different-origin update cannot inherit previous metadata");
+// Certificate callback and main-navigation completion can report different
+// error statuses. Retain the actual attempted target independently of Core.Source.
+var certificateDocument=new NavigationDocument();
+certificateDocument.Commit("http://example.org/old","Old page",false);
+certificateDocument.Begin(7,"https://untrusted.example/blocked?x=1#section");
+Check(!certificateDocument.RejectCertificate(7,"https://untrusted.example/image.png"),"unrelated certificate-failed subresource cannot mark the main document");
+Check(!certificateDocument.RejectCertificate(6,"https://untrusted.example/blocked?x=1"),"stale certificate callback is rejected");
+Check(!certificateDocument.RejectCertificate(7,"https://untrusted.example/blocked?x=2"),"different query cannot mark the current main request");
+Check(certificateDocument.RejectCertificate(7,"https://untrusted.example/blocked?x=1"),"certificate callback matches attempted URL without fragment");
+Check(certificateDocument.TryCertificateFailure(7,false,out var attempted)&&attempted=="https://untrusted.example/blocked?x=1#section","canceled navigation retains the full attempted URL including fragment");
+Check(!certificateDocument.TryRetain("http://example.org/old",true,out _,out _),"certificate failure cannot inherit old document metadata");
+certificateDocument.Invalidate();
+Check(certificateDocument.TryCertificateFailure(7,false,out _),"certificate marker survives document invalidation before completion");
+certificateDocument.Begin(8,"https://other.example/new");
+Check(!certificateDocument.TryCertificateFailure(7,true,out _)&&!certificateDocument.TryCertificateFailure(8,false,out _),"new navigation rejects stale completion and resets certificate marker");
+Check(certificateDocument.TryCertificateFailure(8,true,out attempted)&&attempted=="https://other.example/new","certificate-specific completion status retains current target without callback");
+certificateDocument.RejectCertificate(8,"https://other.example/new");
+certificateDocument.Begin(8,"https://redirect.example/final");
+Check(!certificateDocument.TryCertificateFailure(8,false,out _)&&certificateDocument.TryCertificateFailure(8,true,out attempted)&&attempted=="https://redirect.example/final","redirect resets old marker and keeps final attempted HTTPS URL");
+certificateDocument.Begin(9,"http://example.org/plain");
+Check(!certificateDocument.TryCertificateFailure(9,true,out _)&&!certificateDocument.RejectCertificate(9,"http://example.org/plain"),"certificate error presentation cannot apply to plain HTTP");
 Check(FullscreenPolicy.CanEnter(true,true,false,false,true,false),"selected foreground healthy WebView owns immersive fullscreen");
 Check(!FullscreenPolicy.CanEnter(false,true,false,false,true,false)&&!FullscreenPolicy.CanEnter(true,false,false,false,true,false),"stale or background WebView cannot enter fullscreen");
 Check(!FullscreenPolicy.CanEnter(true,true,true,false,true,false)&&!FullscreenPolicy.CanEnter(true,true,false,true,true,false),"locked or closing window cannot enter fullscreen");
