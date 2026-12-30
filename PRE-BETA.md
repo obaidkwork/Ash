@@ -2,6 +2,12 @@
 
 The project owner approved implementing Studio onboarding before native Windows testing, with the outstanding Windows verification, compatibility and security checks to be performed during the public beta. Until a beta is explicitly published, releases remain developer previews. Do not claim native Windows results before testing. Record the build/tag and commit, Windows edition/build/architecture, WebView2 runtime version, display DPI, date, outcome and evidence for native tests. Never use a personal browsing profile or real credentials for security fixtures.
 
+## Public beta signing gate — required by the project owner
+
+Do not publish a public beta until Ash's first-party Windows executables (browser, installer, uninstaller, and applicable signing targets) use publicly trusted Authenticode signing with a verified publisher identity and timestamp. Sign internal payload binaries before bundling; sign the final installer afterward; regenerate the release checksum after signing. Verify trust and timestamp on a clean Windows environment and verify the published asset digest. No self-signed certificate, local root-store import, security bypass, or claim of instant SmartScreen reputation.
+
+Developer previews may remain explicitly unsigned. Obtain the owner's approval before purchasing a certificate or starting identity verification; choose a publicly trusted issuer accepting the actual publisher's jurisdiction. Windows UAC elevation remains expected for installation under Program Files. A valid signature identifies a verified publisher but does not guarantee an immediate absence of SmartScreen reputation warnings. See [Microsoft code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) and [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
 ## Studio onboarding (0.1.23) — initial native smoke passed; remaining cases pending
 
 - Clean new profile: all six screens show once. Validate dark and light, independent glass/tint/wallpaper previews, keyboard navigation, screen scaling and resizing, titlebar controls, reduced motion, custom Space validation and optional default-browser Settings.
