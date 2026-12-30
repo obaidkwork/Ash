@@ -40,6 +40,20 @@ Installed v0.1.30 on Obaid-VM, Windows 11 Pro 26H2 x64 build 26300.10251, WebVie
 
 Three distinct corrupt fixtures were archived byte-for-byte, valid session saved, private-folder count zero, original user's session-file SHA-256 restored exactly, and loopback server stopped. No user browsing data, Windows defaults, or security configuration changed. The v0.1.29 inaccessible startup prompt regression is resolved for those scenarios; this is still a developer preview, not a complete pre-beta or security certification.
 
+### Native uninstaller, reinstall and first-launch retest — 2026-12-30
+
+Ash v0.1.30 Windows x64 verified installer on Obaid-VM (Windows 11 Pro 26H2 build 26300.10251, WebView2 159.0.4402.78, 96 DPI). Original profile moved safely aside and its session-file digest recorded; all removal tests used a disposable locally scoped QA profile. Owner completed elevated setup/uninstall prompts.
+
+| Case | Observed result |
+| --- | --- |
+| Default uninstall (delete checkbox unchecked) | **Pass:** Program Files Ash installation and Ash-specific uninstall, browser client, URL ProgID and RegisteredApplications entries removed. QA session JSON byte-identical, local sentinel and external download unchanged. Edge registration and HTTP/HTTPS defaults unchanged. |
+| Reinstall after preserving data | **Pass:** browser and uninstaller reported 0.1.30.0; restored the active local fixture page, both tabs, one pinned tab, one bookmark, Light theme, Glass, and finished onboarding without rerunning it. Ash registration restored; Edge remained default. |
+| Opt-in full-data uninstall | **Pass:** with owner explicitly selecting complete data removal, active disposable AshBrowser profile and Program Files installation removed; Ash registrations again removed. Original backup and external Downloads sentinel digest unchanged; Edge registration/defaults unchanged. |
+| Clean reinstall after full removal | **Pass:** first-launch Studio welcome automatically opened. All six screens reached; Light/Glass/Mint preview worked, Light Create Space dialog matched current theme (cancelled), Work preset selected, floating-bar tutorial badges attached, default-browser step skipped without changing defaults. Start browsing opened new-tab page with Light Glass and Mint tint. Saved onboarding version 1, Personal and Work Spaces, and no prior QA Space or sentinel. |
+| Restore user's original data | **Pass:** final installed browser/uninstaller are 0.1.30.0, original profile restored with identical session-file hash, QA server stopped and external synthetic sentinel moved into fixture evidence. |
+
+Pending separate edge cases: filesystem links/locked paths and other-user cleanup isolation in native uninstall; code signing and other pre-beta gates. The user-selected Windows default remained Edge throughout. The cleanup tests do not establish behavior for profiles with filesystem links or locked files.
+
 ## Previous published preview — v0.1.29 certificate rejection presentation remediation
 
 [v0.1.29](https://github.com/obaidkwork/Ash/releases/tag/v0.1.29), source `5d4ad6987f2c2ccae85ac490e55df2672927c52d`, Windows x64 setup 138,531,950 bytes, SHA-256 `b2fb6601dead457268781804e7f8860b28df987439ac46edbaf629f43cdce117` matches GitHub's published digest.
@@ -297,7 +311,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 
 ## Native Windows reliability — pending
 
-- Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive by default. With a disposable test profile only, explicitly check full data removal, confirm the Ash folder is removed, reinstall and verify first-run onboarding. Confirm external Downloads and other Windows users’ profiles are preserved; check locked or linked paths result in a clear failure, not elevated arbitrary deletion. Verify correct application/uninstaller version and that setup requires explicit Install.
+- **Native v0.1.30 pass:** default uninstall and reinstall retained profile, bookmarks, pinned tabs and appearance; explicit full removal of disposable profile, clean reinstall and first-run onboarding passed. External Downloads preserved. Correct browser/uninstaller version and explicit Install verified. Older-version upgrade, other-user profile isolation and native locked/linked-directory cases remain pending.
 - **Storage-layer pass on installed v0.1.29:** valid primary wins, newer complete orphan and older good backup recover with corrupt input archived; end-to-end recovery notice and browser launch passed on v0.1.30 (see above).
 - Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
 - **Passed for quiet, pinned and disabled cases on the isolated v0.1.28 diagnostic build:** direct WebView2 suspension after five minutes, resumption with form/scroll/document retained and no reload. Remaining: test audio, navigation, download, lock and private exclusions, rapid selection and toggle off while suspended.
@@ -331,7 +345,7 @@ Source review identified automatic foreground downloads without consent, cleanup
 - Install with approval and verify Ash Browser appears under Windows Settings → Apps → Default apps. Use Ash's menu to open that page; confirm Ash does not set defaults silently.
 - **Passed:** default-browser shell dispatch while closed, running/minimized and private-only on v0.1.26; v0.1.28 directly verified the registered URL entry point while a Space was locked, with and without an existing unlocked window, and at cold start. Windows defaults were restored after the earlier test and not changed during the lock test.
 - **Passed on v0.1.28 for tested samples:** oversized URL, file/data/javascript/custom schemes and fictional userinfo all rejected by the native URL entry point. Ash registers HTTP/HTTPS only; local HTML association is not advertised. Other malformed/control-character cases remain covered by automated checks.
-- Uninstall and confirm Ash-owned registration is removed without changing another browser's registration or editing Windows UserChoice directly. Restore the VM's previous default browser via Settings.
+- **Native v0.1.30 pass:** both uninstall modes removed Ash-owned registration while Edge's registration and HTTP/HTTPS default remained unchanged; reinstall restored Ash registration. No direct UserChoice edits.
 
 ## Documentation and website
 
