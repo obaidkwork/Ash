@@ -52,7 +52,7 @@ async function updateRelease() {
       return asset ? {tag: r.tag_name, url, size: asset.size} : null;
     }).find(Boolean);
     if (!result) return;
-    const fallback = {tag_name:'v0.1.28'};
+    const fallback = {tag_name:'v0.1.29'};
     if(compare({tag_name:result.tag},fallback)>0)return;
     document.querySelectorAll('[data-version]').forEach(el => el.textContent = result.tag);
     document.querySelectorAll('[data-size]').forEach(el => el.textContent = (result.size/1e6).toFixed(1) + ' MB');
