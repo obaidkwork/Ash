@@ -47,7 +47,22 @@ Same Obaid-VM Windows/WebView2/display configuration as the v0.1.30 baseline. Th
 | Maximized window | Pass: full browser menu fits naturally, all entries including About v0.1.31 visible without scrollbar. |
 | Repeat setup tour / Skip | Pass: Dark selected in repeat appearance step then Skip; existing Light/Glass/Mint, wallpaper and Personal/QA Design/Work stayed unchanged. Each Space retained exactly one tab; onboarding version 1. |
 
-Original user profile restored byte-for-byte, scratch process closed; installed app remains v0.1.30. Broader DPI/scaling, multi-monitor, Windows 10 fallback and reduced-motion tests remain pending. No OS default/security changes.
+Original user profile restored byte-for-byte, scratch process closed; installed app remains v0.1.30. The 125% DPI and reduced-motion smoke was subsequently completed below. Broader scaling, multi-monitor and Windows 10 fallback remain pending. No OS default/security changes.
+
+### Native 125% DPI and reduced-motion smoke (v0.1.31) — 2026-12-31
+
+On the same Obaid-VM, temporarily changed Windows Display scale from 100% to 125% (120 DPI, 1366×768 physical resolution; the only other offered standard scale) and Accessibility > Visual effects > Animation effects from On to Off. Used the previously hash-verified v0.1.31 scratch browser payload, a new disposable profile, and the normal executable entry point.
+
+| Case | Observed result |
+| --- | --- |
+| First-run cancellation | Pass: changed appearance preview, closed unfinished tour; no session/completion marker and no orphan window. Relaunch offered Welcome and reset uncommitted Light choice to Dark. |
+| Scaled Studio setup | Pass: all six steps laid out without hidden required actions or clipped footer; Dark/Glass toggled, Work selected, tutorial badges anchored, default-browser choice skipped. Start browsing reached main window and saved onboarding version 1, Dark/Glass and Personal/Work. |
+| Create Space | Pass: themed dialog fit; labelled name field had initial selection; blank name disabled Save; Cancel returned to tour. |
+| Main window and menu | Pass: resized to ~722×483 logical capture; titlebar, floating bar and dock fit. Long menu inside owner with anchored notch; arrow keys highlighted successive entries and scrolled to About v0.1.31; Enter opened About. Its content scrolled while Done remained visible. |
+| Keyboard navigation and WebView2 | Pass: Ctrl+L focused address with neutral outline, Enter loaded an ordinary HTTPS page with correct title and connection description; Ctrl+B showed sidebar with page still visible and repositioned floating bar. |
+| Reduced-motion operation | Pass for usable navigation and transitions with Windows Animation effects Off. Source gates splash fade, onboarding step fade, sidebar animation, ripple/hover and progress transitions on `AshVisuals.Motion`; no high-speed animation capture was claimed. |
+
+Closed the test process, restored Windows scale to 100%, animation effects to On, and original profile with identical session hash. Installed app remains v0.1.30; no system default-browser/security changes. Native 150%+ and multiple monitors/Windows 10 were not available in this configuration, and full screen-reader/accessibility certification remains outside this smoke test.
 
 ## Previous published preview — v0.1.30 recovery-notice remediation
 
