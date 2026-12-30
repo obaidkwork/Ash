@@ -4,6 +4,13 @@ internal static class StabilityChecks
 {
     public static void Run(Action<bool,string> check)
     {
+        var recovered=new SessionRecoveryNotice(true,true,true);
+        check(recovered.Take(true)==null,"private window cannot consume or display recovery notice");
+        check(recovered.Take(false)?.Detail.Contains("interrupted save")==true,"completed orphan recovery takes precedence over backup and unreadable flags");
+        check(recovered.Take(false)==null,"recovery notice is shown only once per browser session");
+        check(new SessionRecoveryNotice(false,true,true).Take(false)?.Detail.Contains("local backup")==true,"backup recovery takes precedence over unreadable primary");
+        check(new SessionRecoveryNotice(false,false,true).Take(false)?.Detail.Contains("preserve the damaged session file")==true,"unreadable recovery warns about preserving damaged session");
+        check(new SessionRecoveryNotice(false,false,false).Take(false)==null,"healthy startup has no recovery notice");
         var saves=new SessionSavePolicy();
         check(!saves.Pending&&saves.Request(1000)==350&&saves.Pending,"session autosave starts with a short quiet period");
         check(saves.Request(1200)==350&&saves.Request(2880)==120,"continuous browser events cannot defer saving past two seconds");

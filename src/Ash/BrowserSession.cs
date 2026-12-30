@@ -11,6 +11,7 @@ internal sealed class BrowserSession
     public StateStore Store {get;}
     public BrowserState State {get;}
     public DownloadTracker Downloads {get;}
+    public SessionRecoveryNotice RecoveryNotice {get;}
     readonly List<MainWindow> windows=[];
     readonly Dictionary<Guid,PinAttempts> pinAttempts=[];
     readonly SessionSavePolicy savePolicy=new();
@@ -21,7 +22,7 @@ internal sealed class BrowserSession
     readonly List<string> onboardingLinks=[];
     public BrowserSession(string directory)
     {
-        Directory=directory;Store=new StateStore(directory);State=Store.Load();Downloads=new DownloadTracker(State);
+        Directory=directory;Store=new StateStore(directory);State=Store.Load();RecoveryNotice=new(Store.RecoveredFromInterruptedSave,Store.RecoveredFromBackup,Store.LoadFailed);Downloads=new DownloadTracker(State);
         saveTimer.Tick+=(_,_)=>SaveNow(saveOwner);
         AshTheme.Apply(State.Appearance);
         CleanupClosedPrivateFolders();

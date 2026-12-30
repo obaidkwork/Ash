@@ -21,7 +21,7 @@ public sealed partial class MainWindow : Window
     static readonly Dictionary<string,string> Symbols = new(){
         ["pin"]="M8 3H16L15 8L19 12H5L9 8Z M12 12V21", ["window"]="M3 4H21V20H3Z M3 9H21 M6 6.5H7", ["private"]="M3 14H21 M6 14L8 6H16L18 14 M4 17A3 3 0 1 0 10 17A3 3 0 1 0 4 17 M14 17A3 3 0 1 0 20 17A3 3 0 1 0 14 17 M10 17H14", ["history"]="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L15 14", ["key"]="M14 8A5 5 0 1 0 4 8A5 5 0 1 0 14 8 M12 12L21 21 M17 17L20 14", ["info"]="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3 M12 10V17 M12 7L12.1 7",
         ["sidebar"]="M3 4H21V20H3Z M9 4V20", ["back"]="M14 6L8 12L14 18", ["forward"]="M10 6L16 12L10 18", ["reload"]="M20 5v5h-5M20 10a8 8 0 1 0-.9 8", ["star"]="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z", ["extensions"]="M4 7H8V5A2.5 2.5 0 0 1 13 5V7H17V11H19A2.5 2.5 0 0 1 19 16H17V20H13V18A2.5 2.5 0 0 0 8 18V20H4V15H6A2 2 0 1 0 6 11H4Z", ["download"]="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4", ["menu"]="M4 12H6 M11 12H13 M18 12H20", ["search"]="M16.5 10.5A6 6 0 1 1 4.5 10.5A6 6 0 1 1 16.5 10.5 M15 15L21 21", ["briefcase"]="M3 7H21V20H3Z M8 7V4H16V7 M3 12H21", ["mail"]="M3 5H21V19H3Z M3 5L12 12L21 5", ["calendar"]="M4 5H20V21H4Z M8 3V7 M16 3V7 M4 10H20 M8 14H10", ["play"]="M8 4L20 12L8 20Z", ["square"]="M6 6H18V18H6Z",["newtab"]="M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3 M15.8 8.2L13.3 13.3L8.2 15.8L10.7 10.7Z", ["lock"]="M5.5 10H18.5V21H5.5Z M8 10V7A4 4 0 0 1 16 7V10 M12 14V17", ["plus"]="M12 5V19 M5 12H19", ["close"]="M6 6L18 18 M18 6L6 18", ["min"]="M5 12H19", ["max"]="M5 5H19V19H5Z", ["restore"]="M8 5H19V16 M5 8H16V19H5Z", ["chevron"]="M7 9L12 14L17 9", ["right"]="M9 6L15 12L9 18", ["folder"]="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", ["home"]="M3 11L12 3 21 11M5 10V21H19V10M9 21V15H15V21", ["code"]="M8 7L3 12 8 17M16 7L21 12 16 17M14 4L10 20", ["palette"]="M12 3A9 9 0 1 0 12 21H14A2 2 0 0 0 14 17A2 2 0 0 1 16 15H19A2 2 0 0 0 21 13A9 9 0 0 0 12 3Z M7 10L7.1 10 M11 7L11.1 7 M15 8L15.1 8", ["globe"]="M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3 M3 12H21 M12 3C6 7 6 17 12 21 M12 3C18 7 18 17 12 21"};
-    readonly string directory; readonly StateStore store; readonly BrowserState state;
+    readonly string directory; readonly BrowserState state;
     readonly BrowserSession session;readonly bool isPrivate;readonly string webDataDirectory;readonly SiteIcons siteIcons;
     Guid activeWorkspace;bool lockedSpace,sidebarOpen;int viewEpoch;bool initialLoad;
     public bool IsPrivate=>isPrivate;
@@ -35,6 +35,8 @@ public sealed partial class MainWindow : Window
     public Guid SpaceId=>activeWorkspace;
     readonly LockWall lockOverlay;readonly Grid chromeRoot=new(),pageBackdrop=new(){ClipToBounds=true};
     readonly Grid titleBar=new(),body=new();readonly Border frame=new();
+    readonly Border recoveryBanner=new(){Visibility=Visibility.Collapsed};
+    bool recoveryNoticeVisible;
     readonly Border fullscreenHint=new(){Background=Brushes.Black,CornerRadius=new CornerRadius(8),Padding=new Thickness(18,12,18,12),Margin=new Thickness(12),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly TextBlock fullscreenHintText=new(){Foreground=Brushes.White,FontSize=13,TextWrapping=TextWrapping.Wrap,MaxWidth=540};
     DispatcherTimer? fullscreenHintTimer;
@@ -81,7 +83,7 @@ public sealed partial class MainWindow : Window
 
     internal MainWindow(BrowserSession session,Guid workspaceId,bool privateMode)
     {
-        this.session=session;isPrivate=privateMode;directory=session.Directory;store=session.Store;
+        this.session=session;isPrivate=privateMode;directory=session.Directory;
         state=isPrivate?new BrowserState{Workspaces=[new Workspace{Name="Private"}],Shortcuts=[],Bookmarks=[],PasswordSavingEnabled=false,Appearance=session.State.Appearance.Copy()}:session.State;
         if(isPrivate)state.Normalize();
         downloads=isPrivate?new DownloadTracker(state):session.Downloads;
@@ -100,7 +102,8 @@ public sealed partial class MainWindow : Window
         SourceInitialized+=(_,_)=>{var hwnd=new WindowInteropHelper(this).Handle; var source=HwndSource.FromHwnd(hwnd); source?.AddHook(WindowMessage); WindowPlacement.ApplyAppearance(hwnd,state.Appearance.Theme=="Light");};
         var outer=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
         var root=chromeRoot;root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(36)});root.RowDefinitions.Add(new RowDefinition());
-        outer.Children.Add(root);outer.Children.Add(lockOverlay);Content=outer;
+        outer.Children.Add(root);outer.Children.Add(lockOverlay);outer.Children.Add(recoveryBanner);Content=outer;
+        Panel.SetZIndex(recoveryBanner,200);
         lockOverlay.MouseLeftButtonDown+=(_,e)=>{if(e.GetPosition(lockOverlay).Y>=36||e.OriginalSource is DependencyObject d&&AncestorButton(d))return;if(e.ClickCount==2)ToggleMaximize();else try{DragMove();}catch(InvalidOperationException){}};
 
         titleBar.Background=Chrome;titleBar.Margin=new Thickness(6,0,4,0);
@@ -187,15 +190,40 @@ public sealed partial class MainWindow : Window
         downloads.Changed+=DownloadsChanged;RefreshDownloadBadge();
         BuildSidebar();SetSidebar(sidebarOpen);chromeReady=true;ApplyGlassTreatment();RenderShortcuts();RefreshChrome(true);
         Loaded+=async(_,_)=>{
-            if(!isPrivate&&!initialLoad&&store.RecoveredFromInterruptedSave)MessageBox.Show(this,"Ash recovered a completed session snapshot after an interrupted save.","Ash");
-            else if(!isPrivate&&!initialLoad&&store.RecoveredFromBackup)MessageBox.Show(this,"Ash recovered your previous session from its local backup.","Ash");
-            else if(!isPrivate&&!initialLoad&&store.LoadFailed)MessageBox.Show(this,"Your session file couldn't be read. Ash will preserve it before saving a new session.","Ash");
-            initialLoad=true; RefreshChrome(true);
+            if(initialLoad)return;
+            initialLoad=true;RefreshChrome(true);
+            // Never open a modal from Loaded: Show() may not have returned yet.
+            // Generic recovery information is safe even over the locked Space wall.
+            if(session.RecoveryNotice.Take(isPrivate) is SessionRecoveryMessage notice)
+            {
+                ShowRecoveryNotice(notice);
+                QueueSave(); // Commit a recovered snapshot even if the Space stays locked.
+            }
             if(lockedSpace)lockOverlay.FocusPin();
             else await ActivateSpace();
         };
         Activated+=(_,_)=>{if(!isPrivate){state.ActiveWorkspace=activeWorkspace;if(chromeReady&&initialLoad){RefreshNavigation();RenderShortcuts();QueueSave();}}};
 
+    }
+    void ShowRecoveryNotice(SessionRecoveryMessage notice)
+    {
+        recoveryBanner.Background=Card;recoveryBanner.BorderBrush=B("#383b41");recoveryBanner.BorderThickness=new Thickness(1);
+        recoveryBanner.CornerRadius=new CornerRadius(12);recoveryBanner.Padding=new Thickness(14,10,8,10);
+        recoveryBanner.Margin=new Thickness(16,48,16,0);recoveryBanner.MaxWidth=560;
+        recoveryBanner.HorizontalAlignment=HorizontalAlignment.Center;recoveryBanner.VerticalAlignment=VerticalAlignment.Top;
+        var row=new DockPanel{LastChildFill=true};
+        var dismiss=IconButton("close","Dismiss session recovery notice",()=>{
+            recoveryNoticeVisible=false;recoveryBanner.Visibility=Visibility.Collapsed;
+            if(lockedSpace)lockOverlay.FocusPin();
+        },30,30);
+        DockPanel.SetDock(dismiss,Dock.Right);row.Children.Add(dismiss);
+        var icon=Glyph("info",Muted,20);icon.Margin=new Thickness(0,2,12,0);icon.VerticalAlignment=VerticalAlignment.Top;
+        DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);
+        var copy=new StackPanel{Margin=new Thickness(0,0,12,0)};
+        copy.Children.Add(new TextBlock{Text=notice.Title,Foreground=Text,FontWeight=FontWeights.SemiBold,FontSize=13,TextWrapping=TextWrapping.Wrap});
+        copy.Children.Add(new TextBlock{Text=notice.Detail,Foreground=Muted,FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});
+        row.Children.Add(copy);recoveryBanner.Child=row;recoveryNoticeVisible=true;
+        recoveryBanner.Visibility=fullscreenTab==null?Visibility.Visible:Visibility.Collapsed;
     }
     static bool IsInside(DependencyObject? child,DependencyObject target)
     {
@@ -261,6 +289,7 @@ public sealed partial class MainWindow : Window
     void SetFullscreenLayout(bool full)
     {
         titleBar.Visibility=sideHost.Visibility=toolbar.Visibility=full?Visibility.Collapsed:Visibility.Visible;
+        recoveryBanner.Visibility=!full&&recoveryNoticeVisible?Visibility.Visible:Visibility.Collapsed;
         if(full)loadTrace.Reset();else{fullscreenHintTimer?.Stop();fullscreenHint.Visibility=Visibility.Collapsed;}
         chromeRoot.RowDefinitions[0].Height=new GridLength(full?0:36);
         body.Margin=full?new Thickness(0):new Thickness(6,0,6,6);
