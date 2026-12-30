@@ -18,7 +18,21 @@ Developer previews may remain explicitly unsigned. Obtain the owner's approval b
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## Current published preview — v0.1.30 recovery-notice remediation
+## v0.1.31 compact dropdown placement candidate
+
+The installed v0.1.30 native UI retest on Obaid-VM (Windows 11 Pro 26H2 x64 build 26300.10251, 1366×768 display, 1366×720 work area, 96 DPI, WebView2 159.0.4402.78) identified an issue with the browser, downloads and extensions anchored menus: at a roughly 723×484 restored window, right edges extended beyond the owning window although the popup remained on the monitor. The candidate intersects the owner and monitor work-area bounds in device-independent coordinates, clamps placement horizontally, limits menu width only when space is insufficient, preserves natural height/responsive scrolling, and repositions when the owner or anchor moves. The notch continues to track the actual anchor; its corners remain clear.
+
+### Native compact onboarding and UI baseline (v0.1.30) — 2026-12-31
+
+- Fresh isolated profile: the Welcome window was shrunk to approximately 807×532. All six screens, footer/back/next controls, tutorial badge attachments and optional default-browser step fit. Keyboard focus cue visible and Tab/Enter reached Get started. Default browser was not changed.
+- Dark/Light preview switching, Mint tint, Glass off/on and actual custom wallpaper loaded through the file picker; both theme cards used the real wallpaper with distinct matte/frosted controls. Actual new tab used the custom image with legible logo/text, shadow and matching Glass.
+- Create Space dialog matched Dark theme; duplicate Personal name was rejected inline. A unique QA Design Space with Mint color and Design icon was accepted; Work preset selected. The completed session had three Spaces and onboarding version 1.
+- Main window was resized to approximately 723×484; navigation bar and shortcut dock fit with sidebar open or closed. Ctrl+B, Ctrl+T, Ctrl+Tab, Ctrl+W, Ctrl+J, Ctrl+H and Escape dismissal worked; keyboard Down/Enter opened the extensions manager. Downloads/history/extension dialogs fit the monitor with accessible footer and search controls.
+- Browser, downloads and extensions menus were observed extending beyond the compact owner edge (v0.1.31 candidate addresses this). Native retest required at small and maximized sizes, both themes, owner movement and sidebar layout. Additional DPI, multi-monitor, reduced motion and Windows 10 remain pending.
+
+Original profile restored; all tests used a disposable QA profile. No OS defaults/security changes. This is not a complete accessibility certification.
+
+## Previous published preview — v0.1.30 recovery-notice remediation
 
 [v0.1.30](https://github.com/obaidkwork/Ash/releases/tag/v0.1.30), source `3253d76b625b698eb849e99dcd93afd800372450`, Windows x64 setup 138,536,046 bytes, SHA-256 `8c9d36d73177272415f01647e31637f6900644c1ad46512cf7ba15c80c9ea739` matches GitHub's published digest. 434 automated checks passed (6 new); the self-contained cross-build and installer payload verification passed. Native Windows recovery presentation passed as recorded below.
 

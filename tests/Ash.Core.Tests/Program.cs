@@ -376,6 +376,18 @@ Check(MenuPointerGeometry.FitHeight(806,18)==782,"normal-height anchored menu is
 Check(MenuPointerGeometry.FitHeight(360,18)==336,"short viewport caps menu so responsive scrolling can engage");
 Check(MenuPointerGeometry.PreferAbove(true,806,12,18)&&!MenuPointerGeometry.PreferAbove(false,22,600,12),"menu stays on preferred side when space permits");
 Check(!MenuPointerGeometry.PreferAbove(true,32,400,12)&&MenuPointerGeometry.PreferAbove(false,400,32,12),"menu uses other side if preferred side has no usable room");
+var menuRight=MenuPointerGeometry.HorizontalBounds(720,665);
+Check(menuRight==( -657d,47d)&&MenuPointerGeometry.FitX(274,32,menuRight.Left,menuRight.Right)==-227,"floating browser menu clamps inside the right window edge");
+var menuLeft=MenuPointerGeometry.HorizontalBounds(720,10);
+Check(MenuPointerGeometry.FitX(224,32,menuLeft.Left,menuLeft.Right)==-2,"left anchored dropdown preserves window inset");
+var menuCentered=MenuPointerGeometry.HorizontalBounds(720,330);
+Check(MenuPointerGeometry.FitX(224,32,menuCentered.Left,menuCentered.Right)==-96,"centered dropdown keeps its natural center");
+var menuMonitor=MenuPointerGeometry.HorizontalBounds(720,320,-250,180);
+Check(menuMonitor==(-242d,172d)&&MenuPointerGeometry.FitX(300,32,menuMonitor.Left,menuMonitor.Right)==-134,"window geometry intersects monitor work-area bounds");
+var menuNarrow=MenuPointerGeometry.HorizontalBounds(230,190,-120,30);
+Check(MenuPointerGeometry.FitX(140,32,menuNarrow.Left,menuNarrow.Right)<=menuNarrow.Left&&menuNarrow.Right-menuNarrow.Left==134,"short horizontal available area supports width limiting");
+Check(MenuPointerGeometry.FitX(274,32,menuRight.Left,menuRight.Right,.001)==-227,"placement invalidation cannot push popup outside right edge");
+Check(MenuPointerGeometry.TipX(16-MenuPointerGeometry.FitX(274,32,menuRight.Left,menuRight.Right),274)==243,"notch tracks real shifted anchor rather than staying centered");
 var darkGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Dark",Tint="#b0a0ff"});
 var lightGradient=BrowserPalette.NewTabGradient(new BrowserAppearance{Theme="Light",Tint="#b0a0ff"});
 Check(darkGradient.Start=="#202020"&&darkGradient.End==BrowserPalette.Mix("#202020","#b0a0ff",.18),"dark default new-tab gradient shows a restrained tint");

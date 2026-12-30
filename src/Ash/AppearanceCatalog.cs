@@ -35,6 +35,22 @@ public static class MenuPointerGeometry
         => above ? FitHeight(availableAbove,gap)>=72||availableAbove>=availableBelow
                  : FitHeight(availableBelow,gap)<72&&availableAbove>availableBelow;
     public static bool IsAbove(double anchorY,double menuHeight)=>anchorY>=menuHeight/2;
+
+    // Coordinates are device-independent and relative to the anchor's left edge.
+    // Intersect the owning window with the monitor work area; a popup should not
+    // leak into the desktop even when its host is much narrower than the monitor.
+    public static (double Left,double Right) HorizontalBounds(double ownerWidth,double anchorLeft,
+        double monitorLeft=double.NegativeInfinity,double monitorRight=double.PositiveInfinity,double margin=8)
+    {
+        var left=Math.Max(margin-anchorLeft,monitorLeft+margin);
+        var right=Math.Min(ownerWidth-anchorLeft-margin,monitorRight-margin);
+        return (left,Math.Max(left+1,right));
+    }
+    public static double FitX(double popupWidth,double targetWidth,double left,double right,double offset=0)
+    {
+        var center=(targetWidth-popupWidth)/2+offset;
+        return Math.Clamp(center,left,Math.Max(left,right-popupWidth));
+    }
 }
 
 // Tab preview geometry is expressed entirely in device-independent window

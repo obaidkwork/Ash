@@ -255,48 +255,67 @@ internal static class AshVisuals
         // available beside the anchor, accounting for the monitor work area at its DPI.
         bool placementAbove=above;
         var owner=Window.GetWindow(anchor);
+        double naturalMin=menu.MinWidth,naturalMax=menu.MaxWidth;
+        (double Left,double Right) horizontal=(double.NegativeInfinity,double.PositiveInfinity);
         void FitMenu()
         {
-            if(owner==null||!anchor.IsLoaded)return;
+            if(owner==null||!anchor.IsLoaded||owner.ActualWidth<=0)return;
             var position=anchor.TranslatePoint(new Point(),owner);
             double upper=Math.Max(0,position.Y),lower=Math.Max(0,owner.ActualHeight-position.Y-anchor.ActualHeight);
+            double monitorLeft=double.NegativeInfinity,monitorRight=double.PositiveInfinity;
             var hwnd=new System.Windows.Interop.WindowInteropHelper(owner).Handle;
             if(hwnd!=IntPtr.Zero&&WindowPlacement.MonitorWorkArea(hwnd) is PixelRect work)
             {
                 try
                 {
-                    double dpi=VisualTreeHelper.GetDpi(anchor).DpiScaleY;
-                    double anchorTop=anchor.PointToScreen(new Point()).Y;
+                    var dpi=VisualTreeHelper.GetDpi(anchor);
+                    var origin=anchor.PointToScreen(new Point());
                     double anchorBottom=anchor.PointToScreen(new Point(0,anchor.ActualHeight)).Y;
-                    upper=Math.Max(0,Math.Min(upper,(anchorTop-work.Top)/dpi));
-                    lower=Math.Max(0,Math.Min(lower,(work.Bottom-anchorBottom)/dpi));
+                    upper=Math.Max(0,Math.Min(upper,(origin.Y-work.Top)/dpi.DpiScaleY));
+                    lower=Math.Max(0,Math.Min(lower,(work.Bottom-anchorBottom)/dpi.DpiScaleY));
+                    monitorLeft=(work.Left-origin.X)/dpi.DpiScaleX;
+                    monitorRight=(work.Right-origin.X)/dpi.DpiScaleX;
                 }catch(InvalidOperationException){}
             }
+            horizontal=MenuPointerGeometry.HorizontalBounds(owner.ActualWidth,position.X,monitorLeft,monitorRight);
+            // Keep the original natural minimum/maximum, shrinking only when
+            // the window/monitor intersection cannot accommodate them.
+            var width=Math.Max(1,Math.Floor(horizontal.Right-horizontal.Left));
+            var min=Math.Min(naturalMin,width);var max=Math.Min(naturalMax,width);
+            if(menu.MinWidth!=min)menu.MinWidth=min;
+            if(menu.MaxWidth!=max)menu.MaxWidth=max;
             placementAbove=MenuPointerGeometry.PreferAbove(above,upper,lower,gap);
             var height=MenuPointerGeometry.FitHeight(placementAbove?upper:lower,gap);
             if(menu.MaxHeight!=height)menu.MaxHeight=height;
         }
         FitMenu();
         menu.CustomPopupPlacementCallback=(popup,target,offset)=>{
-            double x=(target.Width-popup.Width)/2+offset.X;
+            double x=MenuPointerGeometry.FitX(popup.Width,target.Width,horizontal.Left,horizontal.Right,offset.X);
             var top=new CustomPopupPlacement(new Point(x,-popup.Height-gap+offset.Y),PopupPrimaryAxis.Horizontal);
             var bottom=new CustomPopupPlacement(new Point(x,target.Height+gap+offset.Y),PopupPrimaryAxis.Horizontal);
             return placementAbove?new[]{top,bottom}:new[]{bottom,top};
         };
         menu.ApplyTemplate();
         if(menu.Template.FindName("Panel",menu) is Border body)body.Margin=new Thickness(0,8,0,8);
-        // Keep menus connected to their real button when the sidebar slides or the window moves.
-        Point last=new(double.NaN,double.NaN);
+        // Refit horizontal and vertical geometry when the owning window changes,
+        // or the sidebar moves the anchor. Refresh the tail from actual screen coordinates.
+        (Point Origin,double Width,double Height,double Left,double Right,double AnchorWidth,bool Above)? last=null;
         EventHandler reposition=(_,_)=>{
             if(!menu.IsOpen||!anchor.IsLoaded)return;
             FitMenu();
             Point now;try{now=anchor.PointToScreen(new Point());}catch(InvalidOperationException){return;}
-            if(now==last)return;last=now;
+            var current=(now,owner?.ActualWidth??0,owner?.ActualHeight??0,horizontal.Left,horizontal.Right,anchor.ActualWidth,placementAbove);
+            if(last==current)return;last=current;
             menu.HorizontalOffset=menu.HorizontalOffset==0?.001:0; // invalidate native popup placement
             menu.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>UpdatePointer(menu)));
         };
+        SizeChangedEventHandler resized=(sender,args)=>reposition(sender,args);
         anchor.LayoutUpdated+=reposition;
-        menu.Closed+=(_,_)=>anchor.LayoutUpdated-=reposition;
+        if(owner!=null){owner.LocationChanged+=reposition;owner.SizeChanged+=resized;}
+        menu.Closed+=(_,_)=>{
+            anchor.LayoutUpdated-=reposition;
+            if(owner!=null){owner.LocationChanged-=reposition;owner.SizeChanged-=resized;}
+        };
         menu.IsOpen=true;
     }
 }
