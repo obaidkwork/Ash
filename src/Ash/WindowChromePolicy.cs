@@ -7,8 +7,6 @@ namespace Ash;
 
 internal static partial class WindowPlacement
 {
-    public static bool UsesNativeCorners=>OperatingSystem.IsWindowsVersionAtLeast(10,0,22000);
-
     // WPF centers the requested dimensions even when they are bigger than
     // the display. Start with the available primary work area, then validate
     // actual HWND bounds on its nearest monitor after initial layout/restoring.
@@ -34,16 +32,15 @@ internal static partial class WindowPlacement
         window.StateChanged+=(_,_)=>{if(window.WindowState==WindowState.Normal)QueueFit();};
     }
 
-    // On Windows 11, a zero glass frame makes WPF WindowChrome use an
-    // explicit window region, which conflicts with DWM's native rounded
-    // corner policy. Keep a minimal compositor-owned frame and let DWM
-    // draw its border/corners once. Older Windows retains the WPF region.
+    // Like Ash Setup, use WPF's actual window region rather than relying on
+    // DWM's advisory rounding. Glass is zero outside immersive fullscreen so
+    // WindowChrome's rounded region follows restored bounds and display DPI.
     public static WindowChrome CreateChrome(double resizeThickness)=>new()
     {
         CaptionHeight=0,
         ResizeBorderThickness=new Thickness(resizeThickness),
-        GlassFrameThickness=new Thickness(UsesNativeCorners?1:0),
-        CornerRadius=new CornerRadius(UsesNativeCorners?0:12),
+        GlassFrameThickness=new Thickness(0),
+        CornerRadius=new CornerRadius(WindowFramePolicy.RestoredRadius),
         UseAeroCaptionButtons=false
     };
 }

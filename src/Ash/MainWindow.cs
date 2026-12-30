@@ -133,10 +133,11 @@ public sealed partial class MainWindow : Window
         loadTrace.SetBinding(FrameworkElement.MarginProperty,new System.Windows.Data.Binding(nameof(Margin)){Source=toolbar});
         content.Children.Add(loadTrace);fullscreenHint.Child=fullscreenHintText;content.Children.Add(fullscreenHint);
 
-        frame.BorderBrush=B("#383b41");frame.BorderThickness=new Thickness(1);frame.CornerRadius=new CornerRadius(12);frame.IsHitTestVisible=false;frame.Visibility=WindowPlacement.UsesNativeCorners?Visibility.Collapsed:Visibility.Visible;
-        Grid.SetRowSpan(frame,2);Panel.SetZIndex(frame,100);root.Children.Add(frame);
+        frame.BorderBrush=B("#383b41");frame.BorderThickness=new Thickness(1);frame.CornerRadius=new CornerRadius(WindowFramePolicy.RestoredRadius);frame.IsHitTestVisible=false;frame.Visibility=Visibility.Visible;
+        // A single border above the chrome and lock wall, without affecting layout.
+        Panel.SetZIndex(frame,200);outer.Children.Add(frame);
         StateChanged+=(_,_)=>{
-            frame.Visibility=fullscreenTab!=null||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+            frame.Visibility=WindowFramePolicy.ShowBorder(WindowState==WindowState.Maximized,fullscreenTab!=null)?Visibility.Visible:Visibility.Collapsed;
             if(closing||changingFullscreen)return;
             if(fullscreenTab!=null&&WindowState!=WindowState.Maximized)
             {
@@ -294,7 +295,7 @@ public sealed partial class MainWindow : Window
         chromeRoot.RowDefinitions[0].Height=new GridLength(full?0:36);
         body.Margin=full?new Thickness(0):new Thickness(6,0,6,6);
         content.Background=full?Brushes.Black:Page;
-        frame.Visibility=full||WindowPlacement.UsesNativeCorners||WindowState==WindowState.Maximized?Visibility.Collapsed:Visibility.Visible;
+        frame.Visibility=WindowFramePolicy.ShowBorder(WindowState==WindowState.Maximized,full)?Visibility.Visible:Visibility.Collapsed;
         UpdateContentClip();
     }
     void QueueFullscreenSurfaceRefresh(Guid id)
@@ -326,7 +327,7 @@ public sealed partial class MainWindow : Window
             // detaching/recreating non-client chrome and Normal→Maximized
             // transitions can disrupt the WebView2 captured surface.
             chrome.ResizeBorderThickness=new Thickness(0);
-            // On older Windows, zero glass makes WindowChrome constrain its
+            // Zero glass makes WindowChrome constrain its
             // maximized region to the work area. Retain a thin DWM frame in full mode.
             if(beforeFullscreenGlass==new Thickness(0))chrome.GlassFrameThickness=new Thickness(1);
             SetFullscreenLayout(true);

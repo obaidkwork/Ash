@@ -112,6 +112,10 @@ Check(PopupPolicy.InitialUrl("")=="about:blank"&&PopupPolicy.InitialUrl("https:/
 var restoredPopup=new BrowserState();restoredPopup.Workspaces[0].Tabs[0].Url="about:blank";restoredPopup.Normalize();
 Check(restoredPopup.Workspaces[0].Tabs[0].Url==""&&restoredPopup.Workspaces[0].Tabs[0].Title=="New tab","blank popup restores as ordinary new tab, not live opener");
 
+Check(WindowFramePolicy.Radius(false,false)==12&&WindowFramePolicy.ShowBorder(false,false),"normal window has one rounded 12-DIP frame");
+Check(WindowFramePolicy.Radius(true,false)==0&&!WindowFramePolicy.ShowBorder(true,false),"maximized window has no rounded outline");
+Check(WindowFramePolicy.Radius(true,true)==0&&!WindowFramePolicy.ShowBorder(true,true),"immersive fullscreen has no rounded outline");
+Check(!WindowFramePolicy.ShowBorder(false,true),"transient fullscreen before native maximize suppresses border");
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,0,1920,1040))==new MaximizePlacement(0,0,1920,1040),"bottom taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(0,0,1920,1080),new(0,48,1920,1080))==new MaximizePlacement(0,48,1920,1032),"top taskbar excluded");
 Check(MaximizePlacement.FromWorkArea(new(-2560,0,0,1440),new(-2512,0,0,1440))==new MaximizePlacement(48,0,2512,1440),"negative origin secondary monitor and left taskbar");

@@ -60,7 +60,7 @@ internal class AshDialog:Window
         Background=B("#212328");Foreground=B("#efeff5");UseLayoutRounding=true;SnapsToDevicePixels=true;
         WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(0));
         SourceInitialized+=(_,_)=>WindowPlacement.ApplyAppearance(new System.Windows.Interop.WindowInteropHelper(this).Handle,AshTheme.IsLight);
-        var frame=new Border{BorderBrush=B("#42454e"),BorderThickness=new Thickness(WindowPlacement.UsesNativeCorners?0:1),CornerRadius=new CornerRadius(WindowPlacement.UsesNativeCorners?0:12),Padding=new Thickness(22,16,22,18)};
+        var frame=new Border{BorderBrush=B("#42454e"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(22,16,22,18)};
         var root=new DockPanel();frame.Child=root;Content=frame;
         var header=new Grid{Margin=new Thickness(0,0,0,16)};
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(46)});
@@ -137,11 +137,11 @@ internal sealed class AboutWindow:AshDialog
     {
         var info=new StackPanel();
         var versionRow=new DockPanel{LastChildFill=true};
-        var version=new Border{CornerRadius=new CornerRadius(5),Background=B("#393646"),Padding=new Thickness(7,3,7,3),VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock{Text="DEVELOPER PREVIEW",FontSize=9,Foreground=B("#b0a0ff"),FontWeight=FontWeights.SemiBold}};
+        var version=new Border{CornerRadius=new CornerRadius(5),Background=B("#393646"),Padding=new Thickness(7,3,7,3),VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock{Text="PUBLIC BETA",FontSize=9,Foreground=B("#b0a0ff"),FontWeight=FontWeights.SemiBold}};
         DockPanel.SetDock(version,Dock.Right);versionRow.Children.Add(version);
         versionRow.Children.Add(new TextBlock{Text="Version "+typeof(MainWindow).Assembly.GetName().Version!.ToString(3),FontWeight=FontWeights.SemiBold,FontSize=15,VerticalAlignment=VerticalAlignment.Center});
         info.Children.Add(versionRow);
-        var summary=Detail("Ash is a Chromium-based Windows browser powered by Microsoft Edge WebView2.");summary.Margin=new Thickness(0,9,0,0);info.Children.Add(summary);
+        var summary=Detail("Ash is a Chromium-based Windows browser powered by Microsoft Edge WebView2. This public beta is unsigned.");summary.Margin=new Thickness(0,9,0,0);info.Children.Add(summary);
         Body.Children.Add(Card(info,14));
         Body.Children.Add(Caption("DESIGNED FOR FOCUS"));
         Body.Children.Add(Detail("A floating navigation bar, organized tabs, customizable Spaces and a personal new-tab workspace."));

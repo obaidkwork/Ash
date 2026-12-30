@@ -63,11 +63,9 @@ internal sealed class OnboardingWindow : Window
     }
     void UpdateFrame()
     {
-        // Use one native outer edge on Windows 11, not stacked WPF and DWM
-        // outlines. No independent corner radius or border while maximized.
-        bool fallback=!WindowPlacement.UsesNativeCorners&&WindowState!=WindowState.Maximized;
-        surface.BorderThickness=new Thickness(fallback?1:0);
-        surface.CornerRadius=new CornerRadius(fallback?12:0);
+        bool border=WindowFramePolicy.ShowBorder(WindowState==WindowState.Maximized,false);
+        surface.BorderThickness=new Thickness(border?1:0);
+        surface.CornerRadius=new CornerRadius(WindowFramePolicy.Radius(WindowState==WindowState.Maximized,false));
     }
     static bool IsButton(DependencyObject source){for(DependencyObject? x=source;x!=null;x=x is Visual?VisualTreeHelper.GetParent(x):LogicalTreeHelper.GetParent(x))if(x is ButtonBase)return true;return false;}
     TextBlock Txt(string s,double size=14,FontWeight? weight=null,Brush? color=null)=>new(){Text=s,FontSize=size,FontWeight=weight??FontWeights.Normal,Foreground=color??Ink,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};

@@ -1,10 +1,10 @@
 <p align="center"><img src="design/Ash-Pure-approved.png" width="96" alt="Ash flame logo"></p>
 
-# Ash — developer preview 0.1.31
+# Ash — public beta 0.2.0
 
 Ash is a Windows browser concept brought to life as a native C# / WPF app with the Chromium-based Microsoft Edge WebView2 runtime. The matte interface follows the approved V9 concept and uses the approved Pure ivory flame mark.
 
-[Visit the Ash website](https://getash.app/) · [GitHub Pages mirror](https://obaidkwork.github.io/Ash/) · [Support](mailto:support@getash.app) · [Download the Windows preview](https://github.com/obaidkwork/Ash/releases)
+[Visit the Ash website](https://getash.app/) · [GitHub Pages mirror](https://obaidkwork.github.io/Ash/) · [Support](mailto:support@getash.app) · [Download the Windows beta](https://github.com/obaidkwork/Ash/releases)
 
 ## Ash in action
 
@@ -30,7 +30,7 @@ Actual Windows screenshots supplied by Obaid K. (December 29, 2026). The browser
 
 The original approved concept images are retained in [design/](design/).
 
-## Try the Windows preview
+## Try the Windows public beta
 
 1. Download **Ash Windows x64 Setup.exe** from [GitHub Releases](https://github.com/obaidkwork/Ash/releases). Confirm Windows' administrator prompt, then click **Install** (or use the top-right × to close without changing files). The custom matte setup installs Ash to the Windows Program Files folder, normally `C:\Program Files\Ash`, and creates a Start menu shortcut. On success, leave **Open Ash** checked and click **Done** to launch through the normal Windows desktop, or uncheck it to finish without launching.
 2. Open Ash from Start if you did not launch it from setup. The .NET runtime is bundled; the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) must already be installed (normally present on Windows 11).
@@ -38,11 +38,17 @@ The original approved concept images are retained in [design/](design/).
 4. Under the floating bar's three-dot menu, select **Check for updates**. Download a newer compatible setup and explicitly select Install update. Windows prompts for administrator approval; Ash closes only after the installer starts; confirm **Install** in the setup window.
 5. To uninstall, open Windows Settings → Apps → Installed apps → Ash Browser → Uninstall. The matching matte uninstaller asks for confirmation. By default it preserves your local browsing data. Select **Delete all Ash files, including my local data** to also permanently remove the interactive Windows user’s Ash profile (history, cookies, saved passwords, Spaces and preferences). Downloads saved outside the profile and other users’ profiles are not removed.
 
-This is an unsigned development preview, not a production release. Do not use it for sensitive browsing yet. If Windows reports a warning, verify the download with the supplied SHA-256 digest before deciding whether to run it; do not disable OS protections. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener in v0.1.24. Native v0.1.25 testing then found stalls on new-window requests. v0.1.26 removes controller initialization from the native callback and passed the core Windows loopback popup retest (opener messaging, child-only close, ordinary links and private-window isolation). Cold-target races and real identity-provider flows remain unverified.
+**Security notice: this is an unsigned public beta, not a production release.** The installer, Ash binaries and uninstaller have no verified publisher signature. Windows Smart App Control may block installation outright. The SHA-256 digest checks download integrity, not publisher identity. Do not disable Windows security protections or use the beta for sensitive browsing. The v0.1.24 preview passed native upgrade, restored-window placement, crash recovery, download consent, private cleanup and local unpacked MV3 compatibility. A scripted popup closed the entire browser and lost its opener in v0.1.24. Native v0.1.25 testing then found stalls on new-window requests. v0.1.26 removes controller initialization from the native callback and passed the core Windows loopback popup retest (opener messaging, child-only close, ordinary links and private-window isolation). Cold-target races and real identity-provider flows remain unverified.
 
-## Pre-beta status
+## Public beta status
 
-This remains an **unsigned developer preview**, not a public beta or production browser. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+This is an **unsigned public beta**, not a stable or production browser. Compatibility and security testing continues during beta. Windows 11 x64 is recommended, with Microsoft Edge WebView2 Evergreen Runtime and administrator approval for setup. The .NET runtime is bundled; x86/Arm64 builds are not offered. See [the pre-beta test gate](PRE-BETA.md), [privacy notes](PRIVACY.md), [security reporting](SECURITY.md), and [third-party notices](third-party/).
+
+## What’s new in 0.2.0
+
+- First Windows public beta, based on the preceding developer previews and their native regression checks.
+- Restore consistent rounded outer window corners with one theme-matched edge in normal browser, onboarding and dialog windows; leave maximized and immersive fullscreen rectangular.
+- Report reproducible issues to [support@getash.app](mailto:support@getash.app). Include the version, Windows build, WebView2 version, display scale and steps; redact personal data. Microsoft Store distribution is planned after the beta.
 
 ## What’s new in 0.1.31
 

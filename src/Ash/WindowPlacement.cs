@@ -31,6 +31,15 @@ public static class RestoredWindowPlacement
     }
 }
 
+// Use the same application-owned 12-DIP restored shape on every Windows version.
+// Maximized/immersive surfaces must remain rectangular and show no outer frame.
+public static class WindowFramePolicy
+{
+    public const double RestoredRadius=12;
+    public static bool ShowBorder(bool maximized,bool immersive)=>!maximized&&!immersive;
+    public static double Radius(bool maximized,bool immersive)=>ShowBorder(maximized,immersive)?RestoredRadius:0;
+}
+
 internal static partial class WindowPlacement
 {
     public const int GetMinMaxInfo = 0x0024;
@@ -119,11 +128,13 @@ internal static partial class WindowPlacement
     public static void ApplyAppearance(IntPtr hwnd,bool light=false,bool fullscreen=false)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
-        int round = fullscreen?1:2; // DWMWCP_ROUND: Windows controls rounding for maximized/snapped windows.
-        DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+        // WindowChrome owns the restored region. Do not ask DWM to round or
+        // draw a second border on top of it (DWM may decline the rounding on VMs).
+        int noNativeRounding = 1; // DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(hwnd, 33, ref noNativeRounding, sizeof(int));
         int dark = light?0:1;
         DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
-        int border = fullscreen?unchecked((int)0xfffffffe):light?0x00dadada:0x003b3b3b; // Native theme-matched outer border in COLORREF order.
-        DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));
+        int noNativeBorder = unchecked((int)0xfffffffe); // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(hwnd, 34, ref noNativeBorder, sizeof(int));
     }
 }

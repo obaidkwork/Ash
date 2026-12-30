@@ -28,7 +28,7 @@ internal sealed class StartupSplash : Window
         WindowChrome.SetWindowChrome(this,WindowPlacement.CreateChrome(0));
         SourceInitialized+=(_,_)=>WindowPlacement.ApplyAppearance(new WindowInteropHelper(this).Handle,light);
         var root=new Grid{Background=Background};
-        var frame=new Border{BorderThickness=new Thickness(WindowPlacement.UsesNativeCorners?0:1),BorderBrush=AshTheme.Paint("#42454e"),CornerRadius=new CornerRadius(WindowPlacement.UsesNativeCorners?0:12),Child=root};
+        var frame=new Border{BorderThickness=new Thickness(1),BorderBrush=AshTheme.Paint("#42454e"),CornerRadius=new CornerRadius(12),Child=root};
         brand.Children.Add(new Image{Source=AshBrand.Icon,Width=58,Height=58,Margin=new Thickness(0,0,14,0)});
         var word=new TextBlock{FontSize=54,FontWeight=FontWeights.SemiBold,Foreground=Foreground,VerticalAlignment=VerticalAlignment.Center};
         word.Inlines.Add(new Run("ash"));

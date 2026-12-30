@@ -1,3 +1,7 @@
+# Ash public beta candidate 0.2.0
+
+Unsigned Windows x64 candidate. See PRE-BETA.md for validation results and remaining limitations; the release is not stable.
+
 # Ash 0.1.2 — V9 interface and Windows window placement
 
 December 28, 2026. Windows testing of 0.1.1 revealed that the sidebar/chrome differed from V9 and the maximized window overlapped the taskbar. The updated implementation was compared against the reported screenshot and the approved V9 SVG measurements. The original V9 illustrations and Pure icon are unchanged.
