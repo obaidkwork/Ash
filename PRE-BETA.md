@@ -61,6 +61,22 @@ Obaid-VM, installed v0.1.28 (Windows 11 Pro x64 build 26300; WebView2 159.0.4402
 
 The local server recorded exactly one GET to the original document (on unlock), one each for the three external test requests and zero invalid-target requests. All test windows were closed, loopback server stopped, and the original complete browser profile restored with its session.json SHA-256 unchanged from the pre-test baseline. No real credentials used; no new release published. Space locks provide visual privacy, not encryption at rest. These tests do not certify all navigation/permission or security cases.
 
+### Native Drift unpacked extension compatibility — 2026-12-30
+
+Obaid-VM, installed Ash v0.1.28, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. Drift v0.2.2 from the owner's public repository, tag source `5f0adbcdc763440ea9a9278bbcca982a1be853bb`, unmodified unpacked extension manifest V3. Used a separate disposable browser profile and a loopback-only two-video page with silent generated canvas streams, no personal data or external media.
+
+| Case | Observed result |
+| --- | --- |
+| Load unpacked | Pass: normal Ash Extensions manager displayed reviewed version, folder, activeTab/scripting permissions and HTTP/HTTPS content-script access, and showed Drift enabled after installation. |
+| Automatic minimized controller | Pass: after reload with video playing, Drift's minimized controller appeared without clicking the Extensions menu. Expand/minimize controls were available. |
+| Regular video native PiP | Pass: clicking Open Picture-in-Picture produced a real separate WebView2 PiP window; the fixture reported video 1 as its pictureInPictureElement and logged enterpictureinpicture. Advancing frame numbers and playback time were visible in the browser capture. |
+| Generic feed manually switched to Shorts & reels mode | Pass: in-page Next and Previous scrolled between the two visible videos and reported “Video changed.” |
+| Auto-advance and transfer while PiP active | Pass: selecting a 15-second interval and opening PiP caused the fixture to log leave-video-1 and enter-video-2 without a second click. The second video continued in PiP, then Drift stopped auto-advance when no subsequent video existed. In-page Previous transferred PiP back to video 1; Close PiP exited the native window and disabled auto-advance. The interval was selected before PiP entry; this was a functional transition check, not an exact timer measurement. |
+| Private browsing | Pass: the same first video played in a separate private window without the Drift controller, while the normal window still had it. Zero private session directories remained after closing. |
+| Remove extension | Pass: the tested Drift entry disappeared from manager after explicit removal. As expected for injected content, the existing page retained its UI until reload; after reload, video played without Drift. Original extension source files unchanged. |
+
+Native PiP toolbar media-action Previous/Next buttons were not independently operated (separate runtime-window access was unavailable), and site-specific YouTube Shorts/Instagram/TikTok/Facebook adapters/DRM are not covered by the synthetic feed. Direct Chrome Web Store/Edge Add-ons installation and extension action popup APIs remain unsupported. No new binary published. Test windows and fixture server closed; original full profile restored and session.json SHA-256 verified unchanged.
+
 ## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
@@ -208,7 +224,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 | Microsoft public services | Navigation; use disposable test login only if available |
 | Local fixture | New tab, popup opener, delayed download, permission denial |
 | Local unpacked MV3 fixture | Content script, service worker, storage, enable/disable, restart, removal, exclusion from private |
-| Drift unpacked | Minimized control, regular and Shorts PiP navigation |
+| Drift unpacked | **Pass on v0.1.28 synthetic feed:** installation, minimized control, native regular PiP, in-page Previous/Next, timed PiP transfer, removal and private exclusion. Native PiP toolbar controls and external site adapters pending. |
 | Chrome Web Store and Edge Add-ons | Catalog only; direct installation not supported |
 
 Known limitations: Google or other identity providers may reject embedded browsers. Native v0.1.25 retest stalled and stopped the renderer on both direct scripted popup and ordinary target-blank link. v0.1.26 passed the core loopback popup regression, including opener messaging, child-only close and private window; cold-target races and real identity-provider flows remain unverified. Privileged site permissions are denied. WebView2 does not expose all Chromium extension features, including some browser action UI. Do not infer sign-in, conferencing or store compatibility from successful navigation.
