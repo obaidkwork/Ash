@@ -56,6 +56,13 @@ Same Obaid-VM Windows/WebView2/display configuration as the v0.1.30 baseline. Th
 
 Original user profile restored byte-for-byte, scratch process closed; installed app remains v0.1.30. The 125% DPI and reduced-motion smoke was subsequently completed below. Broader scaling, multi-monitor and Windows 10 fallback remain pending. No OS default/security changes.
 
+### Native installed v0.1.30 → v0.1.31 update — 2026-12-31
+
+- On the same Obaid-VM configuration, the installed v0.1.30 updater selected v0.1.31, displayed its release notes, and let a download be canceled. The dialog closed, no partial file remained after the retried download, and the browser stayed open.
+- The retried update was explicitly downloaded; 138,540,142-byte asset SHA-256 matched the published digest. The updater showed Update ready only after verification, and did not start setup until Install update was selected. The owner approved the normal Windows UAC and setup; browser and uninstaller were installed at 0.1.31.0.
+- Light/Glass, Mint tint, the existing custom wallpaper, three synthetic Spaces (one tab per Space), and onboarding completion survived. The installed browser opened normally and the live update check returned up to date. HTTP/HTTPS remained Edge, and the original profile was restored with identical primary and backup hashes.
+- A visual outer-window corner issue was reported by the owner after this upgrade; public-beta promotion awaits correction and native retest. Existing published v0.1.31 remains a developer preview.
+
 ### Native 125% DPI and reduced-motion smoke (v0.1.31) — 2026-12-31
 
 On the same Obaid-VM, temporarily changed Windows Display scale from 100% to 125% (120 DPI, 1366×768 physical resolution; the only other offered standard scale) and Accessibility > Visual effects > Animation effects from On to Off. Used the previously hash-verified v0.1.31 scratch browser payload, a new disposable profile, and the normal executable entry point.
