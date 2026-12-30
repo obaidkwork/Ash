@@ -12,7 +12,9 @@ The project owner approved implementing Studio onboarding before native Windows 
 - Verify Windows 11 standard rounded corners and a single border in Dark/Light, restored/maximized/snapped windows, dialogs, DPI scaling and Windows 10 WPF fallback. Confirm no titlebar or web content leaks outside corners and no overlap with the taskbar.
 - Onboarding Create Space should match the browser's own popup in both themes, with icon/color/name and inline validation. Verify both theme tiles use only the real new-tab gradient (no decorative shapes) or chosen wallpaper. Toggle Glass repeatedly with the default gradient and custom wallpaper and compare matte vs real frosted controls. Verify the tutorial badges remain attached to their controls after resizing. Initial Windows visuals and basic functionality are verified as recorded below; remaining cases require native testing.
 
-## v0.1.30 recovery-notice candidate
+## Current published preview — v0.1.30 recovery-notice remediation
+
+[v0.1.30](https://github.com/obaidkwork/Ash/releases/tag/v0.1.30), source `3253d76b625b698eb849e99dcd93afd800372450`, Windows x64 setup 138,536,046 bytes, SHA-256 `8c9d36d73177272415f01647e31637f6900644c1ad46512cf7ba15c80c9ea739` matches GitHub's published digest. 434 automated checks passed (6 new); the self-contained cross-build and installer payload verification passed. Native Windows presentation remains pending.
 
 Native v0.1.29 storage recovery passed for valid primary, newer completed orphan and backup, preserving the good backup and archiving corrupt input. Full-browser launch with a corrupt primary started a process but did not expose a visible window in remote automation. The Loaded callback contained a blocking MessageBox. The v0.1.30 candidate removes that startup modal, stores the one-time generic recovery message before autosave clears recovery flags, presents an in-window Ash-styled dismissible banner (including over the locked Space wall), and queues persistence without waiting for PIN unlock. The banner never contains URLs, titles or other profile details, and hides in immersive fullscreen. Private windows cannot receive it.
 
