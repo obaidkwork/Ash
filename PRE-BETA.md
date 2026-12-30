@@ -20,7 +20,7 @@ Developer previews may remain explicitly unsigned. Obtain the owner's approval b
 
 ## Current published preview — v0.1.31 compact dropdown placement
 
-[v0.1.31](https://github.com/obaidkwork/Ash/releases/tag/v0.1.31), source `63777dd5d1b50d598b99fac33b878822e2df53cf`, installer 138,540,142 bytes, SHA-256 `65c39f45209b0eef01c853981a0e1f828d99bd5c3d8931f52435c42108d46192` matches GitHub. 441 automated checks passed (7 new); Windows self-contained build and installer-payload checks passed. Native v0.1.31 compact-dropdown visual retest remains pending.
+[v0.1.31](https://github.com/obaidkwork/Ash/releases/tag/v0.1.31), source `63777dd5d1b50d598b99fac33b878822e2df53cf`, installer 138,540,142 bytes, SHA-256 `65c39f45209b0eef01c853981a0e1f828d99bd5c3d8931f52435c42108d46192` matches GitHub. 441 automated checks passed (7 new); Windows self-contained build and installer-payload checks passed. Native v0.1.31 compact-dropdown visual retest passed on the exact browser payload (see below); installed upgrade remains separate.
 
 The installed v0.1.30 native UI retest on Obaid-VM (Windows 11 Pro 26H2 x64 build 26300.10251, 1366×768 display, 1366×720 work area, 96 DPI, WebView2 159.0.4402.78) identified an issue with the browser, downloads and extensions anchored menus: at a roughly 723×484 restored window, right edges extended beyond the owning window although the popup remained on the monitor. The candidate intersects the owner and monitor work-area bounds in device-independent coordinates, clamps placement horizontally, limits menu width only when space is insufficient, preserves natural height/responsive scrolling, and repositions when the owner or anchor moves. The notch continues to track the actual anchor; its corners remain clear.
 
@@ -33,6 +33,21 @@ The installed v0.1.30 native UI retest on Obaid-VM (Windows 11 Pro 26H2 x64 buil
 - Browser, downloads and extensions menus were observed extending beyond the compact owner edge (v0.1.31 candidate addresses this). Native retest required at small and maximized sizes, both themes, owner movement and sidebar layout. Additional DPI, multi-monitor, reduced motion and Windows 10 remain pending.
 
 Original profile restored; all tests used a disposable QA profile. No OS defaults/security changes. This is not a complete accessibility certification.
+
+### Native v0.1.31 compact-dropdown regression — 2026-12-31
+
+Same Obaid-VM Windows/WebView2/display configuration as the v0.1.30 baseline. The released v0.1.31 browser was exercised through its normal executable entry point in a scratch copy, verified byte-for-byte against all 406 browser payload files from the built installer. This is a native browser visual test, not an installed v0.1.30→v0.1.31 upgrade.
+
+| Case | Result |
+| --- | --- |
+| Restore prior synthetic profile | Pass: normal browser opened without onboarding; custom wallpaper, Glass, Mint tint, three Spaces retained. |
+| Compact restored window, ~723×484, Dark Glass | Pass: browser menu right edge stayed ~8 px inside window; notch aligned to three-dot button and gap preserved. Responsive vertical scrolling worked. |
+| Compact restored window, Light Glass | Pass: Downloads and Extensions menus fully inside owner with same inset, correct anchor notch and gap above floating bar. No unnecessary scrolling. |
+| Sidebar menu, Light Glass | Pass: after Ctrl+B, tab menu opened below anchor with top notch and within the owner. |
+| Maximized window | Pass: full browser menu fits naturally, all entries including About v0.1.31 visible without scrollbar. |
+| Repeat setup tour / Skip | Pass: Dark selected in repeat appearance step then Skip; existing Light/Glass/Mint, wallpaper and Personal/QA Design/Work stayed unchanged. Each Space retained exactly one tab; onboarding version 1. |
+
+Original user profile restored byte-for-byte, scratch process closed; installed app remains v0.1.30. Broader DPI/scaling, multi-monitor, Windows 10 fallback and reduced-motion tests remain pending. No OS default/security changes.
 
 ## Previous published preview — v0.1.30 recovery-notice remediation
 
