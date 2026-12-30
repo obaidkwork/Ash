@@ -49,7 +49,7 @@ This remains an **unsigned developer preview**, not a public beta or production 
 - Stabilize immersive fullscreen transitions without replacing the window's existing WPF chrome or unnecessarily restoring and re-maximizing the window. Resize a maximized window directly to the monitor or normal work area, and preserve the pre-fullscreen state.
 - Defer host geometry changes until after WebView2's fullscreen event callback returns. Refresh only the current selected presentation after layout; no page reload, zoom change, or perpetual rendering loop.
 - Add clearly visible corner markers to the local static fullscreen fixture to make incomplete frames and clipping easier to diagnose.
-- 417 automated checks passed (7 new). Candidate remediation for the blank/banded fullscreen capture observed in v0.1.27. Native retest required. The verified YouTube/download behavior and existing UI remain the baseline.
+- 417 automated checks passed (7 new). Partial native retest: the v0.1.28 upgrade, fullscreen geometry, YouTube playback, Escape and prior window/form state passed on Windows. Static-page remote captures can still show stale frames that clear on repaint; direct display verification is outstanding. See [the native test record](PRE-BETA.md#native-upgrade-and-fullscreen-retest--2026-12-30). This is not a public beta.
 
 ## What’s new in 0.1.27
 
