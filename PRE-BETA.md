@@ -33,6 +33,19 @@ Obaid-VM, Windows 26H2 x64 build 26300.10251, WebView2 159.0.4402.78, DPI 96 (13
 
 All original tabs and sidebar state were restored, Ash closed, and both loopback diagnostic servers stopped. No crash observed. Do not declare static fullscreen rendering fully fixed; next compare physical display and remote capture on the static fixture, or develop a bounded post-resize presentation refresh only if a real display defect is confirmed. Further private/locked/background fullscreen, other displays and DPI remain untested.
 
+### Native tab-sleeping retest — 2026-12-30
+
+Obaid-VM, Windows 11 Pro x64 build 26300, WebView2 159.0.4402.78. A diagnostic-only scratch copy was cross-built from v0.1.28 source `f07e69bf1a9321cef0cf805bbd3446f903734134` with the original five-minute grace period and sleeping logic unchanged. Only an isolated test entry point and runtime-state logging/assertions were added; the installed application and existing profile remained untouched. Two separate disposable profiles and a loopback-only static fixture ran the enabled and disabled cases concurrently for 315 seconds.
+
+| Case | Observed result |
+| --- | --- |
+| Enabled, quiet unpinned background tab | Pass: after approximately 300 seconds, `TrySuspendAsync` returned true and `IsSuspended` was true. Immediately before reselecting the tab (315 seconds), `IsSuspended` remained true. |
+| Pinned background tab | Pass: `IsSuspended` was false at the same pre-wake checkpoint with sleeping enabled. |
+| Sleeping disabled, quiet background tab | Pass: `IsSuspended` was false at the 315-second checkpoint. |
+| Resume and document retention | Pass for both quiet tabs: after normal selection, `IsSuspended` was false, the same WebView was retained, fictional input “Ash QA retained”, scrollY 1200 and document timeOrigin were unchanged. The loopback log contained one GET per fixture page and no document reload on selection. |
+
+Both diagnostic cases reported PASS; the scratch app exited and the loopback fixture was stopped. No new release was published. Direct native suspension and resumption are verified for the tested quiet/pinned/disabled cases on this runtime; audio, navigation, downloading, locked/private Space exclusions, rapid selection and toggling sleep off while suspended remain separate native regression cases.
+
 ## Previous published preview — v0.1.27 download and fullscreen remediation (partial native retest)
 
 [v0.1.27](https://github.com/obaidkwork/Ash/releases/tag/v0.1.27), source `b474ca5a24171ad4901ba4c529350647fdc7c693`, Windows x64 setup 138,524,270 bytes, SHA-256 `c527ff41ab725bbdc20489ce62740676850d930cbdadb78e1a1e25ffcf43424e` verified against GitHub’s published digest.
@@ -167,7 +180,7 @@ Not tested yet: two splash animations, full accessibility and DPI matrix, actual
 - Clean install, upgrade from v0.1.19, uninstall and reinstall; verify local profile, bookmarks, pinned tabs and appearance survive by default. With a disposable test profile only, explicitly check full data removal, confirm the Ash folder is removed, reinstall and verify first-run onboarding. Confirm external Downloads and other Windows users’ profiles are preserved; check locked or linked paths result in a clear failure, not elevated arbitrary deletion. Verify correct application/uninstaller version and that setup requires explicit Install.
 - Simulated interrupted save and corrupt session using a disposable profile; confirm valid primary wins, newer complete orphan can recover and backup remains.
 - Use Task Manager on a disposable test VM: stop only Ash's test process or its identifiable renderer. Relaunch, check recovery and Try again. Do not terminate unrelated WebView2/Edge processes.
-- Enable Performance → Sleep inactive tabs; type fictional form text and scroll in a quiet background tab. Wait five minutes, select it, verify form and scroll retained without reload. Test pinned, audio, navigation, download, lock and private exclusions, rapid selection and toggle off.
+- **Passed for quiet, pinned and disabled cases on the isolated v0.1.28 diagnostic build:** direct WebView2 suspension after five minutes, resumption with form/scroll/document retained and no reload. Remaining: test audio, navigation, download, lock and private exclusions, rapid selection and toggle off while suspended.
 - Live updater: select Check for updates, download, hash verified, explicitly install; test cancellation, checksum rejection with fixture, locked files, and unchanged user profile.
 
 ## Website and extension compatibility — partial native verification
